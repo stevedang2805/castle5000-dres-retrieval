@@ -1,0 +1,16 @@
+torch>=2.1
+torchvision
+open_clip_torch>=2.31   # cần >=2.31 để có SigLIP2
+numpy
+pandas
+pillow
+pyyaml
+requests
+deep-translator
+gradio>=4.40
+transformers>=4.50     # VLM + model dịch offline
+sentencepiece
+sacremoses
+accelerate
+ultralytics            # phát hiện người (build_people.py)
+scipy
