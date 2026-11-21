@@ -1,0 +1,10 @@
+index/
+data/
+__pycache__/
+*.log
+config.local.yaml
+submissions.jsonl
+bench/results_*.csv
+*.pt
+*.zip
+.ipynb_checkpoints/

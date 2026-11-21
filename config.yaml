@@ -1,0 +1,65 @@
+# ===================== DỮ LIỆU =====================
+# Thư mục chứa các batch, mỗi batch là 1 thư mục con:
+#   data/Batch1/*.jpg   data/Batch2/*.jpg   data/Batch3/*.jpg
+# Windows: dùng dấu / hoặc để trong nháy đơn, vd 'D:\aic\data'
+data_root: ./data
+index_dir: ./index          # nơi lưu embedding + meta.csv (copy từ Colab về đây)
+
+device: auto                # khi build index: auto = cuda nếu có, không thì cpu
+query_device: cpu           # khi chạy app: cpu (máy cá nhân) | auto (Colab có GPU)
+
+# ===================== MÔ HÌNH =====================
+# Mỗi model cho 1 điểm số; điểm được chuẩn hoá z-score rồi cộng theo weight.
+# query_lang: vi = đưa thẳng câu tiếng Việt | en = dùng câu đã dịch | both = trung bình cả hai
+models:
+  - key: siglip2                       # SigLIP2 đa ngôn ngữ -> hiểu được tiếng Việt trực tiếp
+    arch: ViT-SO400M-16-SigLIP2-384
+    pretrained: webli
+    weight: 1.0
+    query_lang: both
+  - key: dfn                           # CLIP DFN-5B (tiếng Anh), rất mạnh cho mô tả cảnh
+    arch: ViT-H-14-378-quickgelu
+    pretrained: dfn5b
+    weight: 1.0
+    query_lang: en
+# Muốn thử nhanh / máy yếu: thay bằng
+#  - {key: siglip2_b, arch: ViT-B-16-SigLIP2-256, pretrained: webli, weight: 1.0, query_lang: both}
+
+# ===================== TÌM KIẾM =====================
+search:
+  fusion: zsum              # zsum = tổng z-score có trọng số | rrf = reciprocal rank fusion (chọn bằng benchmark.py)
+  query_mode: avg           # avg = trung bình embedding các câu | multi = chấm từng câu rồi gộp z-score
+  dedup: true               # gom ảnh cùng sự kiện: mỗi sự kiện chỉ hiện ảnh điểm cao nhất (KIS: ảnh nào trong sự kiện cũng đúng)
+  event_gap: 30             # cửa sổ sự kiện, đơn vị frame index (≈ giây trong giờ)
+
+translate: true             # tự dịch Việt -> Anh
+translate_backend: auto     # auto = Google (timeout 4s) rồi model offline opus-mt-vi-en | google | offline
+
+# ===================== TRỢ LÝ QA (VLM) =====================
+# Gợi ý đáp án cho task QA từ ảnh đang chọn. Cần GPU (Colab) — trên CPU rất chậm.
+vlm:
+  enabled: false            # notebook Colab tự bật
+  model: Qwen/Qwen2.5-VL-3B-Instruct   # GPU lớn (L4/A100): Qwen/Qwen2.5-VL-7B-Instruct
+  max_pixels: 802816        # 1024*28*28 — ảnh lớn hơn sẽ được thu nhỏ
+  max_new_tokens: 48
+
+# ===================== DRES =====================
+dres:
+  base_url: "https://dres.2hbread.com"   # DRES 2.0.5
+  session_id: ""            # SessionId ở trang User Profile — HOẶC điền username/password (khuyên dùng)
+  username: ""              # tài khoản DRES BTC cấp
+  password: ""              # KHÔNG commit mật khẩu — Colab hỏi mật khẩu ở cell 3
+  verify_ssl: true
+
+# ===================== ĐỊNH DẠNG NỘP BÀI =====================
+# Biến dùng được: {stem}=19_1394  {video}=19  {frame}=1394  {batch}=Batch3  {ms}=thời điểm (ms)
+submission:
+  kis_mode: image           # image: chỉ gửi mediaItemName | video: gửi thêm start/end (ms)
+  media_item: "day1_Kitchen_{stem}"   # theo quy chế BTC: 10_1528.jpg -> day1_Kitchen_10_1528
+  collection: "castle5000"  # tên collection trên DRES (quy chế mục 2)
+  fps: 1.0                  # chỉ dùng khi kis_mode=video: ms = frame / fps * 1000
+  time_offset_ms: 0
+  qa_text: "{answer}"       # QA chỉ gửi đáp án ngắn gọn, vd "3", "red" (quy chế mục 8.4)
+  max_qa_words: 5           # đáp án QA dài hơn -> app chặn, phải tick "bỏ qua cảnh báo"
+  allow_submit_default: false  # chỉ máy người nộp bài của team tick "🔓 Tôi là người nộp bài"
+  ledger: ""                # sổ ghi nộp bài (chống trùng sau khi khởi động lại). Trống = index/submissions.jsonl
