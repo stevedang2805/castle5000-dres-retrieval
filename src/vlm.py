@@ -13,11 +13,40 @@ from PIL import Image
 
 PROMPT_VI = ("Trả lời câu hỏi dựa trên (các) ảnh camera trong bếp. Chỉ ghi đáp án ngắn nhất có thể "
              "(một con số, một màu, hoặc vài từ), không giải thích.\nCâu hỏi: {q}")
+PROMPT_PERSON_VI = ("Ảnh là vùng cắt từ camera bếp. Chỉ xét người được khoanh khung ĐỎ.\n"
+                    "Câu hỏi: {q}\nTrả lời ngắn nhất cho riêng người này (vd: cốc, điện thoại, không cầm gì), "
+                    "không giải thích.")
+PROMPT_PERSON_EN = ("The image is a crop from a kitchen camera. Only consider the person inside the RED box."
+                    "\nQuestion: {q}\nGive the shortest answer for this person only (e.g. mug, phone, "
+                    "nothing), no explanation.")
 PROMPT_EN = ("Answer the question using the kitchen camera image(s). Reply with the shortest possible answer "
              "(a number, a colour, or a few words), no explanation.\nQuestion: {q}")
 
 
+def person_crop(im: Image.Image, box, pad_x: float = 0.25, pad_y: float = 0.12, min_side: int = 336,
+                mark: bool = True) -> Image.Image:
+    """Cắt rộng quanh khung người (tay cầm đồ hay thò ra ngoài khung YOLO) rồi phóng to cho VLM nhìn rõ đồ vật nhỏ."""
+    x1, y1, x2, y2 = [float(v) for v in box]
+    w, h = x2 - x1, y2 - y1
+    x1, x2 = max(0, x1 - pad_x * w), min(im.width, x2 + pad_x * w)
+    y1, y2 = max(0, y1 - pad_y * h), min(im.height, y2 + pad_y * h)
+    ox, oy = int(x1), int(y1)
+    c = im.crop((ox, oy, int(x2), int(y2)))
+    s = max(1.0, min_side / max(1, min(c.size)))
+    if s > 1:
+        c = c.resize((int(c.width * s), int(c.height * s)), Image.BICUBIC)
+    if mark:  # khoanh đỏ đúng người được hỏi (ảnh cắt rộng có thể dính người bên cạnh)
+        from PIL import ImageDraw
+
+        bx = [(float(box[0]) - ox) * s, (float(box[1]) - oy) * s, (float(box[2]) - ox) * s, (float(box[3]) - oy) * s]
+        ImageDraw.Draw(c).rectangle(bx, outline=(255, 0, 0), width=max(2, int(c.width / 150)))
+    return c
+
+
 def _is_vietnamese(s: str) -> bool:
+    import unicodedata
+
+    s = unicodedata.normalize("NFC", s or "")
     return bool(re.search(r"[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]", s.lower()))
 
 
@@ -96,13 +125,49 @@ class VLMAssistant:
         with self.lock:
             self.load()
             imgs = [Image.open(p).convert("RGB") for p in image_paths]
+            # nhiều ảnh -> chia đều ngân sách điểm ảnh (5 ảnh x max_pixels làm tràn 15 GB của T4)
+            per = max(200_000, self.max_pixels // len(imgs))
+            for im in imgs:
+                if im.width * im.height > per:
+                    s = (per / (im.width * im.height)) ** 0.5
+                    im.thumbnail((int(im.width * s), int(im.height * s)))
             prompt = (PROMPT_VI if _is_vietnamese(question) else PROMPT_EN).format(q=question)
             content = [{"type": "image"} for _ in imgs] + [{"type": "text", "text": prompt}]
             messages = [{"role": "user", "content": content}]
             text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
             inputs = self.processor(text=[text], images=imgs, return_tensors="pt").to(self.model.device)
-            with torch.no_grad():
-                out = self.model.generate(**inputs, max_new_tokens=self.max_new_tokens, do_sample=False)
+            try:
+                with torch.no_grad():
+                    out = self.model.generate(**inputs, max_new_tokens=self.max_new_tokens, do_sample=False)
+            except torch.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                raise RuntimeError("GPU hết bộ nhớ — hỏi với ít khung hơn (1 ảnh / 3 khung)") from None
             ans = self.processor.batch_decode(out[:, inputs["input_ids"].shape[1]:],
                                               skip_special_tokens=True)[0]
         return ans.strip().strip(".").strip()
+
+    def ask_people(self, question: str, image_path: str, boxes: list, max_side: int = 640) -> list[str]:
+        """Hỏi riêng từng người: mỗi khung người -> 1 ảnh cắt -> 1 câu trả lời ngắn (đúng thứ tự boxes)."""
+        import torch
+
+        question = (question or "").strip()
+        if not question:
+            raise ValueError("Chưa có câu hỏi")
+        out = []
+        with self.lock:
+            self.load()
+            tpl = PROMPT_PERSON_VI if _is_vietnamese(question) else PROMPT_PERSON_EN
+            messages = [{"role": "user", "content": [{"type": "image"},
+                                                     {"type": "text", "text": tpl.format(q=question)}]}]
+            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            with Image.open(image_path) as im:
+                im = im.convert("RGB")
+                for b in boxes:
+                    c = person_crop(im, b)
+                    c.thumbnail((max_side, max_side))
+                    inputs = self.processor(text=[text], images=[c], return_tensors="pt").to(self.model.device)
+                    with torch.no_grad():
+                        o = self.model.generate(**inputs, max_new_tokens=16, do_sample=False)
+                    a = self.processor.batch_decode(o[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
+                    out.append(a.strip().strip(".").strip())
+        return out
