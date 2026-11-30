@@ -83,6 +83,8 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
    cách nhau ≤ 30 frame chỉ hiện ảnh điểm cao nhất, `(+n)` = số ảnh được gộp (luật KIS: ảnh nào trong sự kiện cũng đúng).
 2. *Nâng cao*: sự kiện xảy ra SAU đó, lọc giờ/batch, tắt gom sự kiện, số kết quả, **✅ Kiểm chứng bằng VLM** top-N.
 3. Click ảnh → ảnh lớn + frame lân cận. **🧲 Tìm ảnh giống** · **📤 Nộp KIS (ảnh này)**.
+4. **🕒 Duyệt theo giờ** (khi tìm bằng chữ không ra): chọn giờ → xem cả giờ theo thứ tự thời gian, mỗi ~30 frame 1 ảnh,
+   mặc định bỏ ảnh không có người (cần cell 4b). Không phụ thuộc model — chắc chắn dùng được.
 
 ### Tab ❓ QA — hỏi đáp
 1. Gõ câu hỏi (hoặc **📥 Lấy câu hỏi**) → **✨ Trả lời** (Enter). Máy tự nhận loại câu và làm:
@@ -114,6 +116,8 @@ mạng** (server có thể đã nhận — xem Viewer rồi mới tick *Bỏ qua
   (A) tìm đúng ảnh bằng chứng (mô tả viết tay / tự tách từ câu hỏi / nguyên câu hỏi), (B) YOLO đếm người đúng bao
   nhiêu, (C) VLM trả lời đúng bao nhiêu khi có ảnh đúng vs ảnh tự tìm, và hỏi cả khung vs hỏi từng người (câu 'đang cầm gì'). Giới hạn: `bench/README.md`.
 - `bench/people_proxy.py`: đo gộp nhầm / tách nhầm của gom người mà không cần nhãn.
+- `python bench/count_bench.py`: YOLO đếm người so với 22 ảnh đếm bằng mắt (`bench/count_gt.jsonl`). Ngưỡng hiện tại
+  (conf 0.3, không bỏ người nhỏ) đúng 20/22; ngưỡng cũ (0.4, bỏ người < 60 px) 16/22 — cell 4b tự phát hiện lại 1 lần.
 
 ### Không chạy cell 4b có được không?
 Được. Khi chưa có `index/people/`, app tự chạy YOLO **chỉ trên ảnh bạn bấm vào** (+ ±3 khung lân cận; lần đầu tải

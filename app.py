@@ -247,6 +247,33 @@ def _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retransl
     return ens[0] if texts[0] == vi else en, items, rows, status
 
 
+def browse_hour(hour, step, only_people):
+    """Duyệt theo giờ: theo thứ tự thời gian, cứ `step` frame (≈ giây) lấy 1 ảnh — đường lui khi tìm bằng chữ không ra
+    (không phụ thuộc model). Bấm ảnh -> frame lân cận / nộp KIS như kết quả tìm kiếm thường."""
+    hour = str(hour or "").strip()
+    if hour not in ENGINE.by_video:
+        return [], [], "Chọn giờ: " + ", ".join(sorted(ENGINE.by_video))
+    step = max(1, int(step or 30))
+    cnt = None
+    if only_people and OBJECTS is not None and not OBJECTS.live:
+        cnt = QA.counts_table(OBJECTS.det, "person", 0.3)
+    rows, last = [], None
+    for r, f in zip(ENGINE.by_video[hour], ENGINE.frames_sorted[hour]):
+        if cnt is not None and int(cnt.get(int(r), 0)) == 0:
+            continue
+        if last is None or f - last >= step:
+            rows.append(int(r))
+            last = f
+    items = [(thumb(r), caption(r) + (f" · {int(cnt.get(r, 0))} người" if cnt is not None else "")) for r in rows]
+    n_all = len(ENGINE.by_video[hour])
+    note = "" if cnt is not None or not only_people else " (chưa có chỉ mục người — cell 4b — nên chưa bỏ được ảnh trống)"
+    _LAST_SEARCH["ts"] = time.time()
+    _qlog({"kind": "search", "tab": "browse", "vi": f"[duyệt giờ {hour}]", "en": "", "step": step,
+           "only_people": bool(only_people)})
+    return items, rows, (f"🕒 Giờ **{hour}**: {len(rows)} ảnh theo thứ tự thời gian, cách nhau ≥ {step} frame "
+                         f"(giờ này có {n_all} ảnh){note}. Thấy cảnh gần đúng → bấm ảnh, xem frame lân cận.")
+
+
 def do_similar(sel, videos, batches, k, dedup, gap):
     if sel is None:
         return [], [], "Chọn 1 ảnh trước."
@@ -1014,6 +1041,12 @@ with gr.Blocks(title="DRES Search") as demo:
                     with gr.Row():
                         btn_search = gr.Button("🔎 Tìm", variant="primary")
                         btn_search_en = gr.Button("🔎 Tìm bằng câu EN")
+                    with gr.Accordion("🕒 Duyệt theo giờ — khi tìm bằng chữ không ra", open=False):
+                        with gr.Row(equal_height=True):
+                            b_hour = gr.Dropdown(choices=sorted(ENGINE.by_video), label="Giờ", scale=1)
+                            b_step = gr.Number(label="Mỗi ảnh cách nhau (frame ≈ giây)", value=30, scale=1)
+                            b_people = gr.Checkbox(label="Bỏ ảnh không có người", value=True, scale=1)
+                            btn_browse = gr.Button("🕒 Xem cả giờ", scale=1)
                     with gr.Accordion("Nâng cao: sự kiện nối tiếp · lọc giờ · gom sự kiện · kiểm chứng VLM",
                                       open=False):
                         q_next = gr.Textbox(
@@ -1185,6 +1218,8 @@ with gr.Blocks(title="DRES Search") as demo:
     gallery.select(on_select, [rows_state], sel_outputs)
     nb_gallery.select(on_select, [nb_state], sel_outputs)
     btn_sim.click(do_similar, [sel_state, f_video, f_batch, topk, dedup, gap], [gallery, rows_state, status])
+    btn_browse.click(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
+    b_hour.change(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
     btn_kis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log, rows_state], [log]).then(
         lambda l: (False, first_line(l)), [log], [override, kis_res])
     btn_refresh.click(refresh_evals, None, [eval_dd, task_md]).then(task_info, [eval_dd], [task_md])
