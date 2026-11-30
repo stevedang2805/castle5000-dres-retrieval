@@ -170,7 +170,7 @@ def main():
                 t0 = time.time()
                 try:
                     if isinstance(rws, tuple):
-                        boxes = qa.person_boxes(pdet, rws[1], 0.4)
+                        boxes = qa.person_boxes(pdet, rws[1], 0.3)
                         per = vlm.ask_people(it["question"], eng.path(rws[1]), boxes) if boxes else []
                         ans = qa.aggregate(per)[0]
                     else:

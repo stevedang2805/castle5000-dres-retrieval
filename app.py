@@ -1097,7 +1097,7 @@ with gr.Blocks(title="DRES Search") as demo:
                 with gr.Row(equal_height=True):
                     qa_cls = gr.Dropdown(QA_CLASSES, value="person", allow_custom_value=True, scale=2,
                                          label="Đếm gì (YOLO, tên lớp COCO tiếng Anh)")
-                    qa_conf = gr.Slider(0.3, 0.8, value=0.4, step=0.05, label="Ngưỡng tin cậy", scale=2)
+                    qa_conf = gr.Slider(0.3, 0.8, value=0.3, step=0.05, label="Ngưỡng tin cậy", scale=2)
                     qa_scope = gr.Radio(["Toàn bộ dữ liệu", "Trong kết quả tìm cảnh", "Trong giờ đã lọc"],
                                         value="Toàn bộ dữ liệu", label="Phạm vi xếp hạng 📈", scale=3)
                 with gr.Row(equal_height=True):
