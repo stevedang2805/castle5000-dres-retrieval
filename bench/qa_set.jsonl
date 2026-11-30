@@ -1,0 +1,11 @@
+{"id": "qa_qr", "question": "Màn hình laptop được giơ trước camera đang hiển thị gì?", "frames": ["08_353"], "answer": "mã QR", "accept": ["mã QR", "QR code", "QR"], "type": "vật"}
+{"id": "qa_tray", "question": "Người đàn ông đeo camera trên đầu, cúi sát camera, đang cầm vật gì?", "frames": ["12_645"], "answer": "khay nhôm", "accept": ["khay nhôm", "khay giấy bạc", "aluminum tray", "aluminium tray", "foil tray", "tray"], "type": "vật"}
+{"id": "qa_pineapple", "question": "Có bao nhiêu quả dứa trên bàn đảo?", "frames": ["12_947"], "answer": "2", "accept": ["2"], "type": "đếm"}
+{"id": "qa_yellow_drink", "question": "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng màu gì?", "frames": ["15_2730"], "answer": "vàng", "accept": ["vàng", "yellow"], "type": "màu"}
+{"id": "qa_crouch_shirt", "question": "Người đàn ông đang ngồi xổm dưới sàn mặc áo màu gì?", "frames": ["15_2730"], "answer": "xanh dương đậm", "accept": ["xanh dương", "xanh dương đậm", "xanh đậm", "xanh navy", "blue", "dark blue", "navy"], "type": "màu"}
+{"id": "qa_pants", "question": "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần màu gì?", "frames": ["16_2208"], "answer": "nâu", "accept": ["nâu", "brown"], "type": "màu"}
+{"id": "qa_skirt", "question": "Người phụ nữ đang đi ngang phía trước camera mặc váy màu gì?", "frames": ["09_1524"], "answer": "đen", "accept": ["đen", "black"], "type": "màu"}
+{"id": "qa_face_shirt", "question": "Người đàn ông đang nhìn thẳng vào camera mặc áo màu gì?", "frames": ["20_3449"], "answer": "xám", "accept": ["xám", "ghi", "gray", "grey"], "type": "màu"}
+{"id": "qa_count_one", "question": "Có bao nhiêu người trong bếp?", "frames": ["18_1029"], "answer": "1", "accept": ["1"], "type": "đếm"}
+{"id": "qa_testcard", "question": "Dòng chữ ở giữa màn hình kiểm tra là gì?", "frames": ["20_3453"], "answer": "CASTLE 2024 Dataset", "accept": ["CASTLE 2024 Dataset", "CASTLE 2024"], "type": "chữ"}
+{"id": "qa_board", "question": "Người đàn ông đi sát camera đang cầm vật gì màu cam?", "frames": ["20_831"], "answer": "thớt", "accept": ["thớt", "cutting board", "chopping board", "board"], "type": "vật"}

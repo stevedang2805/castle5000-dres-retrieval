@@ -1,0 +1,855 @@
+<title>Kiến trúc Castle5000 DRES</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Bố cục: một cột đọc 68ch, sơ đồ được rộng tới 1120px; mỗi module = lời giải thích + sơ đồ + bảng tham số */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --panel: #ffffff;
+  --zone: #e9edf4;
+  --fg: #131a27;
+  --fg2: #3b4559;
+  --muted: #5f6b80;
+  --line: #c9d0dc;
+  --accent: #2154d4;
+  --acc-soft: #e2eaff;
+  --warn: #a64b06;
+  --warn-soft: #fcefe1;
+  --bad: #b8232b;
+  --bad-soft: #fce6e7;
+  --ok: #1c7347;
+  --ok-soft: #e0f3e8;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1219; --surface: #151a23; --panel: #19202d; --zone: #131821;
+    --fg: #e6eaf2; --fg2: #c0c8d6; --muted: #8e98ab; --line: #334056;
+    --accent: #84a6ff; --acc-soft: #1c2948;
+    --warn: #f2a65e; --warn-soft: #36240f; --bad: #ff8086; --bad-soft: #3b191c; --ok: #62d49c; --ok-soft: #12311f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1219; --surface: #151a23; --panel: #19202d; --zone: #131821;
+  --fg: #e6eaf2; --fg2: #c0c8d6; --muted: #8e98ab; --line: #334056;
+  --accent: #84a6ff; --acc-soft: #1c2948;
+  --warn: #f2a65e; --warn-soft: #36240f; --bad: #ff8086; --bad-soft: #3b191c; --ok: #62d49c; --ok-soft: #12311f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.65;
+}
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 72px;
+}
+.prose { max-width: 68ch; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 18px; font-weight: 600; margin-top: 28px; }
+p { margin: 12px 0 0; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--zone); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.eyebrow { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.lead { font-size: 18px; color: var(--fg2); margin-top: 14px; }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 22px; padding: 0; list-style: none; }
+.facts li { display: flex; flex-direction: column; }
+.facts b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--muted); }
+
+nav.toc { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 8px; }
+nav.toc a {
+  text-decoration: none; color: var(--fg2); font-size: 14px;
+  padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+}
+nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+section { margin-top: 64px; scroll-margin-top: 16px; }
+section > header { display: flex; flex-direction: column; gap: 4px; }
+.sec-file { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+
+figure { margin: 22px 0 0; }
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 80ch; }
+
+/* ---------- sơ đồ ---------- */
+.dg { display: block; width: 100%; height: auto; color: var(--fg); }
+.dg text { fill: var(--fg); font-family: var(--font-body); font-size: 13px; }
+.dg .b { font-weight: 600; }
+.dg .s { fill: var(--muted); font-size: 11.5px; }
+.dg .l { fill: var(--fg2); font-size: 11.5px; }
+.dg .m { font-family: var(--font-mono); font-size: 11.5px; }
+.dg .n { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+.dg .na { fill: var(--acc-soft); stroke: var(--accent); stroke-width: 1.4; }
+.dg .nw { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; }
+.dg .nb { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1.2; }
+.dg .ng { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.2; }
+.dg .z { fill: var(--zone); stroke: var(--line); stroke-dasharray: 5 4; }
+.dg .z2 { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
+.dg .e { stroke: var(--fg2); stroke-width: 1.4; fill: none; }
+.dg .ea { stroke: var(--accent); stroke-width: 2.2; fill: none; }
+.dg .eb { stroke: var(--bad); stroke-width: 2; fill: none; }
+.dg .dash { stroke-dasharray: 5 4; }
+.dg .ah { fill: var(--fg2); }
+.dg .aha { fill: var(--accent); }
+.dg .cell { fill: var(--accent); stroke: var(--line); stroke-width: 1; }
+.dg .pick { fill: none; stroke: var(--accent); stroke-width: 2.6; }
+.dg .dot { fill: var(--accent); }
+.dg .bar { fill: var(--muted); }
+.dg .bar-a { fill: var(--accent); }
+.dg .band { fill: var(--acc-soft); }
+.dg .axis { stroke: var(--fg2); stroke-width: 1.2; }
+
+/* ---------- bảng, khối ---------- */
+.tbl { overflow-x: auto; margin-top: 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.steps { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; counter-reset: s; }
+.steps li {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: start;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+}
+.steps .cell-no { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--accent); padding-top: 2px; }
+.steps .skip { color: var(--muted); }
+.steps p { margin: 2px 0 0; color: var(--fg2); font-size: 15px; }
+.steps b { font-weight: 600; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+pre {
+  margin: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  font-family: var(--font-mono); font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre;
+}
+.box-label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.formula {
+  margin-top: 18px; padding: 14px 16px; border-left: 3px solid var(--accent); background: var(--surface);
+  font-family: var(--font-mono); font-size: 14px; overflow-x: auto;
+}
+ul.tight { margin: 10px 0 0; padding-left: 20px; }
+ul.tight li { margin-top: 6px; }
+.note { margin-top: 18px; padding: 12px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--fg); font-size: 15px; }
+footer { margin-top: 72px; color: var(--muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+
+<header class="prose">
+  <div class="eyebrow">Tài liệu kiến trúc · bản ngày 28/11/2026</div>
+  <h1>Castle5000 DRES</h1>
+  <p class="lead">Công cụ tìm ảnh và nộp bài của team cho cuộc thi DRES trên bộ ảnh Castle5000.
+  Trang này đi từ bức tranh toàn cảnh xuống từng module, theo đúng code trong repo.</p>
+  <ul class="facts">
+    <li><b>5.000</b><span>ảnh camera bếp, 3 batch</span></li>
+    <li><b>2</b><span>model embedding: SigLIP2 + DFN</span></li>
+    <li><b>12.653</b><span>khung người YOLO tìm thấy</span></li>
+    <li><b>T4</b><span>GPU Colab chạy toàn bộ</span></li>
+  </ul>
+</header>
+
+<nav class="toc" aria-label="Mục lục">
+  <a href="#toan-canh">Toàn cảnh</a>
+  <a href="#phien-colab">Một phiên Colab</a>
+  <a href="#index-anh">Index ảnh</a>
+  <a href="#tim-1-cau">Tìm 1 câu</a>
+  <a href="#chuoi-su-kien">Chuỗi sự kiện</a>
+  <a href="#vlm">Trợ lý VLM</a>
+  <a href="#nguoi">Người và vật thể</a>
+  <a href="#nop-bai">Nộp bài</a>
+  <a href="#dres">Nói chuyện với DRES</a>
+  <a href="#ban-do-file">Bản đồ file</a>
+  <a href="#gioi-han">Giới hạn</a>
+</nav>
+
+<!-- ================================================================ TOÀN CẢNH -->
+<section id="toan-canh">
+  <header class="prose">
+    <div class="eyebrow">1 · Toàn cảnh</div>
+    <h2>Ba nơi, hai giai đoạn</h2>
+  </header>
+  <div class="prose">
+    <p>Hệ thống nằm ở ba nơi. <b>Google Drive</b> giữ mọi thứ cần sống lâu: code, ảnh, index và sổ ghi nộp bài.
+    <b>Colab</b> là máy mượn có GPU: chạy bước chuẩn bị một lần, rồi chạy app suốt phiên thi.
+    <b>DRES</b> là máy chủ của Ban tổ chức: phát đề, nhận bài, chấm điểm. Team không sở hữu DRES; app chỉ gọi API của nó.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 1040 460" style="min-width:880px" role="img"
+           aria-label="Drive giữ code, ảnh, index và sổ ghi; Colab dựng index rồi chạy app; trình duyệt mở app qua link gradio.live; app gọi REST API của DRES.">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        </defs>
+        <!-- Drive -->
+        <rect class="z" x="16" y="16" width="240" height="428" rx="12"/>
+        <text x="32" y="40" class="b">Google Drive</text>
+        <text x="32" y="57" class="s">MyDrive/dres · còn mãi</text>
+        <rect class="n" x="32" y="70" width="208" height="46" rx="8"/>
+        <text x="44" y="90" class="b">dres_retrieval.zip</text><text x="44" y="106" class="s">code: app.py, src/…</text>
+        <rect class="n" x="32" y="126" width="208" height="46" rx="8"/>
+        <text x="44" y="146" class="b">Batch1–3.zip</text><text x="44" y="162" class="s">5.000 ảnh .jpg</text>
+        <rect class="na" x="32" y="190" width="208" height="150" rx="8"/>
+        <text x="44" y="212" class="b">index/</text>
+        <text x="44" y="234" class="s m">meta.csv · 5.000 dòng</text>
+        <text x="44" y="256" class="s m">emb/siglip2 · 5000×1152</text>
+        <text x="44" y="278" class="s m">emb/dfn · 5000×1024</text>
+        <text x="44" y="300" class="s m">people/ · 12.653 người</text>
+        <text x="44" y="322" class="s m">people/objects.csv</text>
+        <rect class="n" x="32" y="368" width="208" height="52" rx="8"/>
+        <text x="44" y="390" class="b">submissions.jsonl</text><text x="44" y="407" class="s">sổ ghi mọi lần nộp</text>
+
+        <!-- Colab -->
+        <rect class="z" x="288" y="16" width="470" height="428" rx="12"/>
+        <text x="304" y="40" class="b">Colab · GPU T4</text>
+        <text x="304" y="57" class="s">/content · mất khi Colab ngắt</text>
+        <rect class="z2" x="304" y="70" width="438" height="98" rx="8"/>
+        <text x="318" y="88" class="s">Chuẩn bị · cell 4 và 4b · chạy một lần</text>
+        <rect class="n" x="318" y="98" width="204" height="56" rx="8"/>
+        <text x="420" y="121" class="b" text-anchor="middle">build_index.py</text><text x="420" y="139" class="s" text-anchor="middle">ảnh → embedding</text>
+        <rect class="n" x="530" y="98" width="198" height="56" rx="8"/>
+        <text x="629" y="121" class="b" text-anchor="middle">build_people.py</text><text x="629" y="139" class="s" text-anchor="middle">YOLO → người, vật thể</text>
+
+        <rect class="z2" x="304" y="200" width="438" height="228" rx="8"/>
+        <text x="318" y="219" class="s">App · app.py · cell 6 · chạy suốt phiên</text>
+        <rect class="n" x="318" y="232" width="204" height="40" rx="8"/><text x="420" y="257" text-anchor="middle">Dịch Việt → Anh</text>
+        <rect class="na" x="530" y="232" width="198" height="40" rx="8"/><text x="629" y="257" text-anchor="middle" class="b">Giao diện Gradio</text>
+        <rect class="n" x="318" y="280" width="204" height="40" rx="8"/><text x="420" y="305" text-anchor="middle">Tìm ảnh · SearchEngine</text>
+        <rect class="n" x="530" y="280" width="198" height="40" rx="8"/><text x="629" y="305" text-anchor="middle">Chuỗi sự kiện · ATLAS</text>
+        <rect class="n" x="318" y="328" width="204" height="40" rx="8"/><text x="420" y="353" text-anchor="middle">Người và vật thể</text>
+        <rect class="n" x="530" y="328" width="198" height="40" rx="8"/><text x="629" y="353" text-anchor="middle">Trợ lý VLM · Qwen2.5-VL</text>
+        <rect class="n" x="318" y="376" width="204" height="40" rx="8"/><text x="420" y="401" text-anchor="middle">SubmitGuard</text>
+        <rect class="n" x="530" y="376" width="198" height="40" rx="8"/><text x="629" y="401" text-anchor="middle">DRESClient</text>
+
+        <!-- phải -->
+        <rect class="n" x="812" y="224" width="212" height="56" rx="8"/>
+        <text x="918" y="247" class="b" text-anchor="middle">Trình duyệt của team</text><text x="918" y="266" class="s" text-anchor="middle">link …gradio.live</text>
+        <rect class="n" x="812" y="358" width="212" height="76" rx="8"/>
+        <text x="918" y="381" class="b" text-anchor="middle">DRES · máy chủ BTC</text>
+        <text x="918" y="399" class="s" text-anchor="middle">dres.2hbread.com</text>
+        <text x="918" y="416" class="s" text-anchor="middle">phát đề · nhận bài · chấm</text>
+
+        <!-- cạnh -->
+        <path class="e" d="M240,93 H280 M240,149 H280 M280,93 V149"/>
+        <path class="e" d="M280,126 H316" marker-end="url(#a1)"/>
+        <text x="270" y="121" class="l" text-anchor="middle" transform="rotate(-90 270 121)">cell 2</text>
+        <path class="e" d="M629,154 V182 H420"/>
+        <path class="e" d="M420,154 V182 H272 V230 H244" marker-end="url(#a1)"/>
+        <text x="346" y="196" class="l" text-anchor="middle">ghi index</text>
+        <path class="e" d="M240,300 H316" marker-end="url(#a1)"/>
+        <text x="272" y="293" class="l" text-anchor="middle">nạp</text>
+        <path class="e" d="M244,396 H316" marker-start="url(#a1)" marker-end="url(#a1)"/>
+        <text x="279" y="389" class="l" text-anchor="middle">đọc · ghi</text>
+        <path class="e" d="M730,252 H810" marker-start="url(#a1)" marker-end="url(#a1)"/>
+        <text x="786" y="245" class="l" text-anchor="middle">HTTPS</text>
+        <path class="e" d="M730,396 H810" marker-end="url(#a1)"/>
+        <text x="786" y="389" class="l" text-anchor="middle">REST API</text>
+        <path class="e dash" d="M918,358 V282" marker-end="url(#a1)"/>
+        <text x="926" y="324" class="l">Viewer: đề, điểm</text>
+      </svg>
+    </div>
+    <figcaption>Mũi tên trái sang phải là thứ tự dữ liệu chảy: ảnh trên Drive được giải nén vào Colab, biến thành index, index được nạp vào app, app gửi bài lên DRES. Chỉ có cột Drive là còn lại sau khi Colab ngắt.</figcaption>
+  </figure>
+  <div class="prose">
+    <p>Hai giai đoạn tách nhau rõ: <b>chuẩn bị</b> (biến 5.000 ảnh thành vector, tìm người và đồ vật) tốn 20–40 phút GPU nhưng chỉ làm một lần, vì kết quả được ghi lên Drive.
+    <b>Lúc thi</b> chỉ còn việc nạp index đã có và mã hoá câu truy vấn, nên mỗi lần tìm mất chưa tới một giây.</p>
+  </div>
+</section>
+
+<!-- ================================================================ PHIÊN COLAB -->
+<section id="phien-colab">
+  <header class="prose">
+    <div class="eyebrow">2 · Một phiên Colab</div>
+    <h2>Từng cell làm gì</h2>
+    <div class="sec-file">colab_build_index.ipynb</div>
+  </header>
+  <ol class="steps">
+    <li><span class="cell-no">cell 1</span><div><b>Nối Google Drive</b><p>Gắn Drive vào <code>/content/drive</code> và đặt <code>DRIVE = MyDrive/dres</code>. Thư mục dùng chung phải có lối tắt trong Drive của bạn thì mới thấy.</p></div></li>
+    <li><span class="cell-no">cell 2</span><div><b>Cài thư viện, giải nén</b><p>Cài open_clip, gradio, ultralytics…; xoá rồi giải nén lại <code>/content/dres_retrieval</code> từ zip; giải nén Batch1–3 vào <code>/content/data</code>.</p></div></li>
+    <li><span class="cell-no">cell 3</span><div><b>Tạo cấu hình phiên</b><p>Đọc <code>config.yaml</code>, trỏ <code>index_dir</code> về Drive, bật VLM, đặt sổ ghi lên Drive, hỏi username và mật khẩu DRES. Mật khẩu chỉ nằm trong file cấu hình tạm trên Colab.</p></div></li>
+    <li><span class="cell-no skip">cell 4</span><div><b>Build index ảnh</b><p>Chỉ mã hoá ảnh còn thiếu. Index đã đủ thì bỏ qua.</p></div></li>
+    <li><span class="cell-no skip">cell 4b</span><div><b>Build chỉ mục người và vật thể</b><p>YOLO trên mọi ảnh, rồi embedding từng người. Bỏ qua khi <code>index/people/</code> đã có.</p></div></li>
+    <li><span class="cell-no">cell 5</span><div><b>Thử kết nối DRES</b><p>Đăng nhập và liệt kê evaluation. Không nộp gì.</p></div></li>
+    <li><span class="cell-no">cell 6</span><div><b>Chạy app</b><p>Copy index từ Drive về ổ local của Colab cho nhanh, rồi chạy <code>app.py --share</code> và in ra link <code>gradio.live</code>. Cell này chạy mãi; dừng nó là app tắt.</p></div></li>
+    <li><span class="cell-no skip">cell 7</span><div><b>Benchmark (tuỳ chọn)</b><p>Đo R@k và MRR của các cấu hình tìm kiếm trên bộ câu hỏi có đáp án. Không nộp gì.</p></div></li>
+  </ol>
+</section>
+
+<!-- ================================================================ INDEX ẢNH -->
+<section id="index-anh">
+  <header class="prose">
+    <div class="eyebrow">3 · Module chuẩn bị</div>
+    <h2>Index ảnh: mỗi ảnh thành hai vector</h2>
+    <div class="sec-file">build_index.py · src/data.py · src/encoders.py</div>
+  </header>
+  <div class="prose">
+    <p>Tên file chứa sẵn thời gian: <code>10_1528.jpg</code> là giờ 10, frame 1528, và frame xấp xỉ giây trong giờ đó.
+    Mọi tính năng về thời gian (ảnh lân cận, gom sự kiện, chuỗi sự kiện) đều dựa vào hai số này.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 1004 130" style="min-width:860px" role="img"
+           aria-label="Ảnh được quét, tên file tách thành giờ và frame, ghi vào meta.csv, rồi mỗi model mã hoá ảnh thành vector lưu theo từng phần.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect class="n" x="10" y="40" width="172" height="76" rx="8"/>
+        <text x="22" y="64" class="b m">Batch3/10_1528.jpg</text><text x="22" y="84" class="s">5.000 ảnh trong</text><text x="22" y="101" class="s">/content/data</text>
+        <rect class="n" x="213" y="40" width="172" height="76" rx="8"/>
+        <text x="225" y="64" class="b">scan_images</text><text x="225" y="84" class="s">10_1528 → giờ 10,</text><text x="225" y="101" class="s">frame 1528</text>
+        <rect class="n" x="416" y="40" width="172" height="76" rx="8"/>
+        <text x="428" y="64" class="b m">meta.csv</text><text x="428" y="84" class="s">relpath · batch · video</text><text x="428" y="101" class="s">frame · stem</text>
+        <rect class="n" x="619" y="40" width="172" height="76" rx="8"/>
+        <text x="631" y="64" class="b">OpenCLIP · nhánh ảnh</text><text x="631" y="84" class="s">lần lượt từng model</text><text x="631" y="101" class="s">batch 64, fp16 trên GPU</text>
+        <rect class="na" x="822" y="40" width="172" height="76" rx="8"/>
+        <text x="834" y="64" class="b m">emb/&lt;model&gt;/</text><text x="834" y="84" class="s">part_*.npy, 2.048 ảnh/file</text><text x="834" y="101" class="s">float16, chuẩn hoá L2</text>
+        <path class="e" d="M182,78 H211" marker-end="url(#a2)"/><text x="197" y="30" class="l" text-anchor="middle">quét</text>
+        <path class="e" d="M385,78 H414" marker-end="url(#a2)"/><text x="400" y="30" class="l" text-anchor="middle">ghi</text>
+        <path class="e" d="M588,78 H617" marker-end="url(#a2)"/><text x="603" y="30" class="l" text-anchor="middle">đọc theo thứ tự dòng</text>
+        <path class="e" d="M791,78 H820" marker-end="url(#a2)"/><text x="806" y="30" class="l" text-anchor="middle">lưu từng phần</text>
+      </svg>
+    </div>
+    <figcaption>Dòng thứ i của meta.csv ứng với vector thứ i của mọi model, nên “ảnh” trong cả hệ thống chỉ là một số thứ tự dòng (row).</figcaption>
+  </figure>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Model</th><th>Tên trong open_clip</th><th>Chiều</th><th>Đọc câu</th><th>Trọng số</th></tr></thead>
+      <tbody>
+        <tr><td>SigLIP2 SO400M</td><td class="mono">ViT-SO400M-16-SigLIP2-384 · webli</td><td class="num">1152</td><td>tiếng Việt và tiếng Anh</td><td class="num">1.0</td></tr>
+        <tr><td>DFN-CLIP</td><td class="mono">ViT-H-14-378-quickgelu · dfn5b</td><td class="num">1024</td><td>chỉ tiếng Anh</td><td class="num">1.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose">
+    <ul class="tight">
+      <li><b>Chạy lại được:</b> build đếm số dòng đã có trong các <code>part_*.npy</code> và chỉ mã hoá phần còn thiếu; ảnh mới luôn được nối vào cuối meta.csv để thứ tự cũ không đổi.</li>
+      <li><b>Kiểm tra lệch:</b> lúc app khởi động, model nào có số vector khác số dòng meta.csv thì bị bỏ qua kèm cảnh báo.</li>
+      <li><b>Lúc thi chỉ cần nhánh chữ:</b> app nạp model ở chế độ <code>text_only</code>, bỏ nhánh ảnh để chừa VRAM cho VLM.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ TÌM 1 CÂU -->
+<section id="tim-1-cau">
+  <header class="prose">
+    <div class="eyebrow">4 · Module tìm kiếm</div>
+    <h2>Tìm 1 câu: từ chữ tiếng Việt tới danh sách ảnh</h2>
+    <div class="sec-file">src/search.py · src/translate.py · app.py (do_search)</div>
+  </header>
+  <div class="prose">
+    <p>Mỗi model cho một điểm cosine cho cả 5.000 ảnh. Hai thang điểm khác nhau nên phải đưa về z-score
+    (trừ trung bình, chia độ lệch chuẩn) rồi mới cộng. Ảnh có tổng cao nhất đứng đầu.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 1100 392" style="min-width:920px" role="img"
+           aria-label="Câu tiếng Việt được dịch sang tiếng Anh bằng Google hoặc model offline; SigLIP2 nhận cả hai câu, DFN chỉ nhận câu tiếng Anh; điểm hai model được đổi sang z-score và cộng lại, rồi lọc, gom sự kiện và lấy top-k.">
+        <defs>
+          <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        </defs>
+        <rect class="n" x="10" y="168" width="140" height="64" rx="8"/>
+        <text x="80" y="195" class="b" text-anchor="middle">Câu truy vấn</text><text x="80" y="214" class="s" text-anchor="middle">tiếng Việt</text>
+
+        <rect class="z" x="176" y="40" width="214" height="300" rx="10"/>
+        <text x="190" y="62" class="b">Dịch · translate.py</text>
+        <rect class="n" x="190" y="76" width="186" height="52" rx="8"/>
+        <text x="202" y="98" class="b">Google Translate</text><text x="202" y="116" class="s">chờ tối đa 4 giây</text>
+        <rect class="n" x="190" y="168" width="186" height="52" rx="8"/>
+        <text x="202" y="190" class="b">opus-mt-vi-en</text><text x="202" y="208" class="s">model offline trên GPU</text>
+        <rect class="nw" x="190" y="262" width="186" height="64" rx="8"/>
+        <text x="202" y="283" class="b">Không dịch được</text><text x="202" y="300" class="s">chỉ dùng câu tiếng Việt,</text><text x="202" y="316" class="s">DFN bị bỏ qua</text>
+
+        <path class="e" d="M150,200 H164 V102 H188" marker-end="url(#a3)"/>
+        <path class="e" d="M283,128 V166" marker-end="url(#a3)"/><text x="291" y="151" class="l">lỗi hoặc chậm</text>
+        <path class="e" d="M283,220 V260" marker-end="url(#a3)"/><text x="291" y="244" class="l">lỗi</text>
+
+        <path class="e" d="M376,102 H404 M376,194 H404 M404,102 V282"/>
+        <path class="e" d="M404,116 H428" marker-end="url(#a3)"/>
+        <path class="e" d="M404,282 H428" marker-end="url(#a3)"/>
+        <text x="397" y="200" class="l" text-anchor="middle" transform="rotate(-90 397 200)">câu EN</text>
+
+        <path class="e" d="M80,232 V372 H529 V320" marker-end="url(#a3)"/>
+        <text x="300" y="365" class="l" text-anchor="middle">câu tiếng Việt đi thẳng vào SigLIP2</text>
+
+        <rect class="n" x="430" y="80" width="200" height="72" rx="8"/>
+        <text x="442" y="102" class="b">DFN-CLIP ViT-H/14</text><text x="442" y="120" class="s">1024 chiều · chỉ tiếng Anh</text><text x="442" y="137" class="s">cosine với 5.000 ảnh</text>
+        <rect class="n" x="430" y="246" width="200" height="72" rx="8"/>
+        <text x="442" y="268" class="b">SigLIP2 SO400M</text><text x="442" y="286" class="s">1152 chiều · hiểu tiếng Việt</text><text x="442" y="303" class="s">cosine với 5.000 ảnh</text>
+
+        <rect class="n" x="662" y="96" width="104" height="40" rx="8"/><text x="714" y="121" text-anchor="middle">z-score</text>
+        <rect class="n" x="662" y="262" width="104" height="40" rx="8"/><text x="714" y="287" text-anchor="middle">z-score</text>
+        <path class="e" d="M630,116 H660" marker-end="url(#a3)"/>
+        <path class="e" d="M630,282 H660" marker-end="url(#a3)"/>
+
+        <rect class="na" x="800" y="164" width="130" height="72" rx="8"/>
+        <text x="865" y="188" class="b" text-anchor="middle">Cộng z-score</text><text x="865" y="206" class="s" text-anchor="middle">trọng số 1.0 + 1.0</text><text x="865" y="223" class="s" text-anchor="middle">fusion: zsum</text>
+        <path class="e" d="M766,116 H783 V186 H798" marker-end="url(#a3)"/>
+        <path class="e" d="M766,282 H783 V214 H798" marker-end="url(#a3)"/>
+
+        <rect class="n" x="962" y="140" width="128" height="120" rx="8"/>
+        <text x="974" y="164" class="b">Kết quả</text><text x="974" y="186" class="s">lọc giờ / batch</text><text x="974" y="206" class="s">gom sự kiện ±30</text><text x="974" y="226" class="s">top-k → gallery</text>
+        <path class="e" d="M930,200 H960" marker-end="url(#a3)"/>
+      </svg>
+    </div>
+    <figcaption>Nút “Tìm bằng câu EN hiện tại” bỏ qua khối dịch và dùng câu tiếng Anh bạn đã sửa tay. Google lỗi một lần thì bị tắt 10 phút, mọi câu sau đi thẳng vào model offline.</figcaption>
+  </figure>
+  <div class="prose">
+    <h3>Bên trong mỗi khối model</h3>
+    <ul class="tight">
+      <li><b>Tách câu:</b> câu dài được cắt theo dấu chấm và xuống dòng; câu gốc và từng câu con đều được mã hoá.</li>
+      <li><b>Gộp câu</b> (<code>query_mode: avg</code>): lấy trung bình các vector câu, chuẩn hoá, rồi tích vô hướng với 5.000 vector ảnh. Có cache, câu đã mã hoá thì không mã hoá lại.</li>
+      <li><b>Cộng điểm</b> (<code>fusion: zsum</code>): z-score của từng model nhân trọng số rồi cộng. Có sẵn phương án RRF (k = 60) để so trong benchmark.</li>
+    </ul>
+
+    <h3>Gom sự kiện: vì sao gallery hiện “+2”</h3>
+    <p>Camera đứng yên chụp liên tục, nên một cảnh kéo dài sinh ra nhiều ảnh gần như giống nhau. Luật KIS chấm đúng nếu nộp bất kỳ ảnh nào trong cảnh đó,
+    nên app lấy 3.000 ảnh điểm cao nhất, đi từ trên xuống, và gộp mọi ảnh cùng giờ cách một ảnh đã giữ không quá 30 frame.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 900 160" style="min-width:720px" role="img"
+           aria-label="Trên trục thời gian giờ 10, ba ảnh ở frame 1520, 1528, 1541 gộp thành một sự kiện, ảnh 1610 đứng riêng, hai ảnh 2210 và 2232 gộp thành một sự kiện.">
+        <rect class="band" x="30" y="40" width="61" height="70"/>
+        <rect class="band" x="122" y="40" width="61" height="70"/>
+        <rect class="band" x="737" y="40" width="61" height="70"/>
+        <rect class="bar-a" x="58" y="50" width="6" height="60"/>
+        <rect class="bar" x="66" y="60" width="6" height="50"/>
+        <rect class="bar" x="79" y="70" width="6" height="40"/>
+        <rect class="bar-a" x="150" y="75" width="6" height="35"/>
+        <rect class="bar-a" x="765" y="55" width="6" height="55"/>
+        <rect class="bar" x="787" y="80" width="6" height="30"/>
+        <line class="axis" x1="20" y1="110" x2="880" y2="110"/>
+        <text x="60" y="30" class="l" text-anchor="middle">10_1520 (+2)</text>
+        <text x="153" y="30" class="l" text-anchor="middle">10_1610</text>
+        <text x="768" y="30" class="l" text-anchor="middle">10_2210 (+1)</text>
+        <text x="40" y="130" class="s" text-anchor="middle">1500</text>
+        <text x="245" y="130" class="s" text-anchor="middle">1700</text>
+        <text x="450" y="130" class="s" text-anchor="middle">1900</text>
+        <text x="655" y="130" class="s" text-anchor="middle">2100</text>
+        <text x="860" y="130" class="s" text-anchor="middle">2300</text>
+        <text x="450" y="152" class="s" text-anchor="middle">frame trong giờ 10 (≈ giây)</text>
+      </svg>
+    </div>
+    <figcaption>Cột cao là điểm tìm kiếm; cột xanh là ảnh được giữ, cột xám bị gộp vào. Gallery thu được 3 sự kiện khác nhau thay vì 6 ảnh gần trùng.</figcaption>
+  </figure>
+  <div class="prose">
+    <h3>Hai đường khác dùng chung điểm này</h3>
+    <ul class="tight">
+      <li><b>🧲 Tìm ảnh giống:</b> thay câu bằng vector của chính ảnh đang chọn, cũng z-score và cộng hai model. Khi bật gom sự kiện, cảnh của chính ảnh đó bị loại để thấy những lần xuất hiện khác.</li>
+      <li><b>Ảnh lân cận:</b> lấy ±12 ảnh liền trước và sau trong cùng giờ, theo thứ tự frame.</li>
+      <li><b>✅ Kiểm chứng bằng VLM:</b> xếp lại top-N theo VLM, xem phần 6.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ CHUỖI -->
+<section id="chuoi-su-kien">
+  <header class="prose">
+    <div class="eyebrow">5 · Module chuỗi sự kiện</div>
+    <h2>“A, ngay sau đó B, một lúc sau C”: thuật toán ATLAS</h2>
+    <div class="sec-file">src/chain.py · SearchEngine.chain · app.py (_events, _chain_search)</div>
+  </header>
+  <div class="prose">
+    <p>Khi đề tả nhiều sự kiện theo thứ tự, mỗi sự kiện được tìm như một câu riêng, rồi một thuật toán quy hoạch động
+    chọn cho mỗi sự kiện đúng một frame, sao cho thời gian tăng dần và khoảng cách giữa các sự kiện khớp với cụm từ nối.</p>
+    <h3>Bước 1: đọc đề</h3>
+  </div>
+  <div class="two">
+    <div>
+      <div class="box-label">Bạn gõ</div>
+<pre>Ô truy vấn:
+  người đàn ông mở tủ lạnh
+Ô “SAU đó”:
+  ngay sau đó, rót sữa vào cốc
+  một lúc sau, hai người ngồi ăn</pre>
+    </div>
+    <div>
+      <div class="box-label">App hiểu thành</div>
+<pre>E1  người đàn ông mở tủ lạnh
+E2  rót sữa vào cốc      E1→E2: 0–10 frame
+E3  hai người ngồi ăn    E2→E3: 30–300 frame</pre>
+    </div>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Cụm từ ở đầu dòng</th><th>Khoảng cách (frame ≈ giây)</th></tr></thead>
+      <tbody>
+        <tr><td>ngay sau đó · ngay sau · liền · right after · immediately</td><td class="num">0 – 10</td></tr>
+        <tr><td>rồi · sau đó · after that · then</td><td class="num">0 – 60</td></tr>
+        <tr><td>một lúc sau · lát sau · a while later · later</td><td class="num">30 – 300</td></tr>
+        <tr><td>không có cụm từ</td><td class="num">0 – ô “Khoảng cách tối đa”</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose">
+    <p>Cũng có thể dán cả đề đánh số <code>E1. … E2. … E3. …</code> vào ô truy vấn. Số phải liên tục từ E1, sai thì app báo để sửa thay vì tìm bừa.</p>
+    <h3>Bước 2: quy hoạch động trong từng giờ</h3>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 880 270" style="min-width:760px" role="img"
+           aria-label="Lưới điểm 3 sự kiện nhân 10 frame của một giờ. Chuỗi tốt nhất đi E1 ở frame 100, E2 ở frame 105, E3 ở frame 300, khoảng cách đều nằm trong giới hạn. Cặp E1 ở 400 và E2 ở 410 không còn frame nào cho E3 nên bị loại.">
+        <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="aha"/></marker></defs>
+        <text x="20" y="40" class="s">frame</text>
+        <text x="141" y="40" class="s m" text-anchor="middle">95</text><text x="213" y="40" class="s m" text-anchor="middle">100</text><text x="285" y="40" class="s m" text-anchor="middle">105</text><text x="357" y="40" class="s m" text-anchor="middle">150</text><text x="429" y="40" class="s m" text-anchor="middle">155</text><text x="501" y="40" class="s m" text-anchor="middle">210</text><text x="573" y="40" class="s m" text-anchor="middle">300</text><text x="645" y="40" class="s m" text-anchor="middle">340</text><text x="717" y="40" class="s m" text-anchor="middle">400</text><text x="789" y="40" class="s m" text-anchor="middle">410</text>
+        <text x="40" y="81" class="b">E1</text><text x="40" y="131" class="b">E2</text><text x="40" y="181" class="b">E3</text>
+        <!-- E1 -->
+        <rect class="cell" x="110" y="56" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="182" y="56" width="62" height="40" rx="4" style="fill-opacity:.8"/><rect class="cell" x="254" y="56" width="62" height="40" rx="4" style="fill-opacity:.24"/><rect class="cell" x="326" y="56" width="62" height="40" rx="4" style="fill-opacity:.32"/><rect class="cell" x="398" y="56" width="62" height="40" rx="4" style="fill-opacity:.5"/><rect class="cell" x="470" y="56" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="542" y="56" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="614" y="56" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="686" y="56" width="62" height="40" rx="4" style="fill-opacity:.6"/><rect class="cell" x="758" y="56" width="62" height="40" rx="4" style="fill-opacity:.24"/>
+        <!-- E2 -->
+        <rect class="cell" x="110" y="106" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="182" y="106" width="62" height="40" rx="4" style="fill-opacity:.24"/><rect class="cell" x="254" y="106" width="62" height="40" rx="4" style="fill-opacity:.75"/><rect class="cell" x="326" y="106" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="398" y="106" width="62" height="40" rx="4" style="fill-opacity:.42"/><rect class="cell" x="470" y="106" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="542" y="106" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="614" y="106" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="686" y="106" width="62" height="40" rx="4" style="fill-opacity:.24"/><rect class="cell" x="758" y="106" width="62" height="40" rx="4" style="fill-opacity:.5"/>
+        <!-- E3 -->
+        <rect class="cell" x="110" y="156" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="182" y="156" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="254" y="156" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="326" y="156" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="398" y="156" width="62" height="40" rx="4" style="fill-opacity:.16"/><rect class="cell" x="470" y="156" width="62" height="40" rx="4" style="fill-opacity:.24"/><rect class="cell" x="542" y="156" width="62" height="40" rx="4" style="fill-opacity:.7"/><rect class="cell" x="614" y="156" width="62" height="40" rx="4" style="fill-opacity:.42"/><rect class="cell" x="686" y="156" width="62" height="40" rx="4" style="fill-opacity:.08"/><rect class="cell" x="758" y="156" width="62" height="40" rx="4" style="fill-opacity:.16"/>
+        <!-- chuỗi chọn -->
+        <rect class="pick" x="182" y="56" width="62" height="40" rx="4"/><rect class="pick" x="254" y="106" width="62" height="40" rx="4"/><rect class="pick" x="542" y="156" width="62" height="40" rx="4"/>
+        <path class="ea" d="M219,82 L279,120" marker-end="url(#a5)"/>
+        <path class="ea" d="M291,132 L566,172" marker-end="url(#a5)"/>
+        <!-- cặp bị loại -->
+        <rect class="pick dash" x="686" y="56" width="62" height="40" rx="4"/><rect class="pick dash" x="758" y="106" width="62" height="40" rx="4"/>
+        <path class="e dash" d="M723,82 L783,120"/>
+        <!-- khoảng cách -->
+        <path class="e" d="M213,206 V214 H285 V206"/>
+        <text x="249" y="232" class="l" text-anchor="middle">Δ 5 · [0, 10] ✓</text>
+        <path class="e" d="M285,206 V214 H573 V206"/>
+        <text x="429" y="232" class="l" text-anchor="middle">Δ 195 · [30, 300] ✓</text>
+        <text x="753" y="232" class="l" text-anchor="middle">E1@400 → E2@410:</text>
+        <text x="753" y="249" class="l" text-anchor="middle">hết frame cho E3, loại</text>
+      </svg>
+    </div>
+    <figcaption>Ô càng đậm thì điểm tìm kiếm của sự kiện đó tại frame đó càng cao. Đường xanh là chuỗi tốt nhất trong giờ này; nó không lấy ô đậm nhất của E1 (frame 400) vì sau đó không còn chỗ cho E3.</figcaption>
+  </figure>
+  <div class="formula">điểm chuỗi = Σ điểm(Eᵢ, frameᵢ) − Σ [ α·max(0, Δ − max)² + β·max(0, min − Δ)² ] &nbsp;·&nbsp; α = β = 0.01</div>
+  <div class="prose">
+    <ul class="tight">
+      <li><b>Thu hẹp trước khi tính:</b> trong mỗi giờ, chỉ giữ những frame lọt top-150 của ít nhất một sự kiện, nên lưới luôn nhỏ.</li>
+      <li><b>Thời gian đi một chiều:</b> sự kiện sau phải ở frame lớn hơn hẳn sự kiện trước; hai sự kiện không thể chung một frame.</li>
+      <li><b>Phạt mềm, không cấm:</b> khoảng cách lệch khỏi [min, max] chỉ bị trừ điểm theo bình phương độ lệch, nên một chuỗi điểm cao nhưng hơi lệch vẫn có cơ hội.</li>
+      <li><b>Nhiều phương án:</b> mỗi giờ lấy 40 chuỗi tốt nhất, gộp mọi giờ, xếp theo điểm. Khi bật gom sự kiện, chuỗi nào có bất kỳ sự kiện nào cách sự kiện tương ứng của một chuỗi đã giữ không quá 30 frame thì bị bỏ, nên mỗi chuỗi trên gallery là một lần xảy ra khác nhau.</li>
+      <li><b>Hiển thị:</b> mỗi chuỗi chiếm k ảnh liền nhau <code>#1 E1, #1 E2, #1 E3, #2 E1…</code>; click ảnh của sự kiện mà đề hỏi để nộp.</li>
+      <li><b>Lưới an toàn:</b> tìm chuỗi gặp lỗi bất ngờ thì app tự tìm như 1 câu và báo trên dòng trạng thái.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ VLM -->
+<section id="vlm">
+  <header class="prose">
+    <div class="eyebrow">6 · Module VLM</div>
+    <h2>Trợ lý VLM: một model, hai cách dùng</h2>
+    <div class="sec-file">src/vlm.py · app.py (do_rerank, ask_vlm)</div>
+  </header>
+  <div class="prose">
+    <p>Qwen2.5-VL-3B là model nhìn ảnh và đọc chữ, khoảng 7,5 GB VRAM. Nó chỉ được tải ở lần bấm đầu tiên, và có khoá để hai yêu cầu không chạy chồng lên nhau trên GPU.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 1010 236" style="min-width:860px" role="img"
+           aria-label="Kiểm chứng: top-N ảnh và mô tả qua Qwen một lượt mỗi ảnh, lấy xác suất Yes, xếp lại top-N. Hỏi: ảnh đang chọn và câu hỏi qua Qwen sinh đáp án ngắn, người kiểm tra rồi nộp.">
+        <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <text x="20" y="26" class="b">Kiểm chứng · nút ✅ (tìm 1 câu)</text>
+        <rect class="n" x="20" y="38" width="215" height="66" rx="8"/><text x="32" y="62" class="b">Top-N ảnh + mô tả</text><text x="32" y="82" class="s">N = 20 mặc định</text>
+        <rect class="n" x="275" y="38" width="215" height="66" rx="8"/><text x="287" y="62" class="b">Qwen2.5-VL-3B</text><text x="287" y="80" class="s">1 lượt forward mỗi ảnh,</text><text x="287" y="96" class="s">ảnh thu nhỏ còn 640 px</text>
+        <rect class="n" x="530" y="38" width="215" height="66" rx="8"/><text x="542" y="62" class="b">P(Yes)</text><text x="542" y="80" class="s">softmax của logit “Yes”</text><text x="542" y="96" class="s">và logit “No”</text>
+        <rect class="na" x="785" y="38" width="215" height="66" rx="8"/><text x="797" y="62" class="b">Xếp lại top-N</text><text x="797" y="82" class="s">phần sau top-N giữ nguyên</text>
+        <path class="e" d="M235,71 H273" marker-end="url(#a6)"/><path class="e" d="M490,71 H528" marker-end="url(#a6)"/><path class="e" d="M745,71 H783" marker-end="url(#a6)"/>
+
+        <text x="20" y="146" class="b">Hỏi · nút 🤖 (task QA)</text>
+        <rect class="n" x="20" y="158" width="215" height="66" rx="8"/><text x="32" y="182" class="b">Ảnh đang chọn + câu hỏi</text><text x="32" y="202" class="s">tuỳ chọn: thêm ±2 frame</text>
+        <rect class="n" x="275" y="158" width="215" height="66" rx="8"/><text x="287" y="182" class="b">Qwen2.5-VL-3B</text><text x="287" y="200" class="s">sinh tối đa 48 token,</text><text x="287" y="216" class="s">lệnh: chỉ ghi đáp án ngắn</text>
+        <rect class="n" x="530" y="158" width="215" height="66" rx="8"/><text x="542" y="182" class="b">Gợi ý đáp án</text><text x="542" y="202" class="s">vd: 3 · red · tủ lạnh</text>
+        <rect class="na" x="785" y="158" width="215" height="66" rx="8"/><text x="797" y="182" class="b">Ô Câu trả lời QA</text><text x="797" y="202" class="s">người kiểm tra rồi mới nộp</text>
+        <path class="e" d="M235,191 H273" marker-end="url(#a6)"/><path class="e" d="M490,191 H528" marker-end="url(#a6)"/><path class="e" d="M745,191 H783" marker-end="url(#a6)"/>
+      </svg>
+    </div>
+    <figcaption>Kiểm chứng không sinh chữ: nó chỉ đọc xác suất model định nói “Yes” hay “No”, nên mỗi ảnh tốn đúng một lượt tính. Hỏi thì sinh câu trả lời thật, và không bao giờ tự nộp.</figcaption>
+  </figure>
+  <div class="prose">
+    <ul class="tight">
+      <li>Câu hỏi có dấu tiếng Việt thì lệnh gửi VLM bằng tiếng Việt, không thì bằng tiếng Anh.</li>
+      <li>Kiểm chứng tắt khi đang tìm chuỗi, vì xếp lại từng ảnh sẽ phá thứ tự E1 → E2 → E3.</li>
+      <li>Ô “Tự kiểm chứng sau mỗi lần tìm” chạy kiểm chứng ngay sau mỗi lần bấm Tìm; mặc định tắt vì tốn thêm vài giây.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ NGƯỜI -->
+<section id="nguoi">
+  <header class="prose">
+    <div class="eyebrow">7 · Module người và vật thể</div>
+    <h2>Người và vật thể: tìm, đếm, có bằng chứng</h2>
+    <div class="sec-file">build_people.py · src/people.py · src/objects.py</div>
+  </header>
+  <div class="prose">
+    <p>Nhiều câu QA hỏi về người (“có bao nhiêu người đội camera trên đầu?”). Tìm theo cả khung hình không trả lời được, nên bước chuẩn bị cắt riêng từng người ra và mã hoá.</p>
+    <h3>Chuẩn bị (cell 4b)</h3>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 1060 236" style="min-width:900px" role="img"
+           aria-label="YOLO11m chạy một lượt trên 5.000 ảnh; người được lọc và ghi people.csv, cắt toàn thân và vùng đầu rồi mã hoá bằng SigLIP2; vật thể khác ghi objects.csv để đếm trong app.">
+        <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect class="n" x="10" y="93" width="156" height="64" rx="8"/><text x="22" y="117" class="b">5.000 ảnh</text><text x="22" y="137" class="s">Batch1–3</text>
+        <rect class="n" x="186" y="86" width="156" height="78" rx="8"/><text x="198" y="110" class="b">YOLO11m</text><text x="198" y="130" class="s">1 lượt · imgsz 960</text><text x="198" y="148" class="s">80 lớp COCO</text>
+        <rect class="n" x="362" y="30" width="156" height="72" rx="8"/><text x="374" y="54" class="b">Người</text><text x="374" y="74" class="s">tin cậy ≥ 0.4</text><text x="374" y="91" class="s">cao ≥ 60 px</text>
+        <rect class="n" x="362" y="150" width="156" height="64" rx="8"/><text x="374" y="174" class="b">79 loại vật khác</text><text x="374" y="194" class="s">tin cậy ≥ 0.3</text>
+        <rect class="na" x="538" y="30" width="156" height="72" rx="8"/><text x="550" y="54" class="b m">people.csv</text><text x="550" y="74" class="s">12.653 khung người</text><text x="550" y="91" class="s">row · x1 y1 x2 y2 · conf</text>
+        <rect class="na" x="538" y="150" width="156" height="64" rx="8"/><text x="550" y="174" class="b m">objects.csv</text><text x="550" y="194" class="s">cốc, ghế, tủ lạnh…</text>
+        <rect class="n" x="714" y="30" width="156" height="72" rx="8"/><text x="726" y="54" class="b">Cắt 2 vùng</text><text x="726" y="74" class="s">toàn thân</text><text x="726" y="91" class="s">vùng đầu</text>
+        <rect class="na" x="890" y="30" width="160" height="72" rx="8"/><text x="902" y="54" class="b">SigLIP2 · nhánh ảnh</text><text x="902" y="74" class="s m">emb_siglip2.npy</text><text x="902" y="91" class="s m">emb_head_siglip2.npy</text>
+        <rect class="z2" x="714" y="150" width="156" height="64" rx="8"/><text x="726" y="174" class="b">Nút 🔢 Đếm</text><text x="726" y="194" class="s">trong app, vẽ khung</text>
+        <path class="e" d="M166,125 H184" marker-end="url(#a7)"/>
+        <path class="e" d="M342,125 H352 V66 H360" marker-end="url(#a7)"/>
+        <path class="e" d="M352,125 V182 H360" marker-end="url(#a7)"/>
+        <path class="e" d="M518,66 H536" marker-end="url(#a7)"/>
+        <path class="e" d="M518,182 H536" marker-end="url(#a7)"/>
+        <path class="e" d="M694,66 H712" marker-end="url(#a7)"/>
+        <path class="e" d="M870,66 H888" marker-end="url(#a7)"/>
+        <path class="e dash" d="M694,182 H712" marker-end="url(#a7)"/>
+      </svg>
+    </div>
+    <figcaption>Vùng đầu là phần trên của khung người, rộng khoảng 70% bề ngang khung. Nó giúp nhận ra kính, mũ, camera đội đầu, những thứ quá nhỏ khi nhìn cả người.</figcaption>
+  </figure>
+  <div class="prose">
+    <h3>Trong app: bốn việc</h3>
+    <ul class="tight">
+      <li><b>Tìm 1 người theo mô tả:</b> so câu với vector toàn thân của 12.653 người.</li>
+      <li><b>Chấm thuộc tính</b> (đeo kính, mặc tạp dề…): lấy z-score với cả vector toàn thân lẫn vector đầu, giữ cái lớn hơn. z ≥ 1 nghĩa là thấy rõ; z thấp không có nghĩa là không có, vì người có thể quay lưng.</li>
+      <li><b>Khung hình nhiều người nhất:</b> đếm người trong từng ảnh. Số này là chặn dưới cho câu “có bao nhiêu người”.</li>
+      <li><b>Đếm số người khác nhau:</b> gom nhóm theo ngoại hình, với hai ràng buộc cứng dưới đây.</li>
+    </ul>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 920 214" style="min-width:760px" role="img"
+           aria-label="Hai khung người chồng nhau ở hai frame liền nhau bị buộc vào cùng nhóm. Hai người trong cùng một ảnh bị cấm vào cùng nhóm; nhóm vi phạm được tách đôi lặp lại.">
+        <text x="20" y="24" class="b">Buộc cùng nhóm: cùng một vệt</text>
+        <rect class="n" x="20" y="40" width="180" height="120" rx="6"/>
+        <rect class="na" x="90" y="64" width="46" height="82" rx="3"/>
+        <rect class="n" x="240" y="40" width="180" height="120" rx="6"/>
+        <rect class="na" x="304" y="66" width="46" height="82" rx="3"/>
+        <path class="ea dash" d="M136,105 H304"/>
+        <text x="110" y="178" class="s" text-anchor="middle">frame 100</text>
+        <text x="330" y="178" class="s" text-anchor="middle">frame 105</text>
+        <text x="220" y="202" class="l" text-anchor="middle">cách ≤ 12 frame, khung chồng nhau IoU ≥ 0.5</text>
+
+        <text x="480" y="24" class="b">Cấm cùng nhóm: cùng một ảnh</text>
+        <rect class="n" x="480" y="40" width="200" height="120" rx="6"/>
+        <rect class="nb" x="516" y="64" width="46" height="82" rx="3"/>
+        <rect class="nb" x="606" y="68" width="46" height="80" rx="3"/>
+        <path class="eb" d="M562,105 H606"/>
+        <path class="eb" d="M576,96 L592,114 M592,96 L576,114"/>
+        <text x="580" y="178" class="s" text-anchor="middle">frame 210</text>
+        <text x="580" y="202" class="l" text-anchor="middle">2 người trong 1 ảnh không thể là 1 người</text>
+
+        <text x="712" y="84" class="b">Nhóm nào còn chứa</text>
+        <text x="712" y="104">2 người cùng một ảnh</text>
+        <text x="712" y="124">thì bị tách đôi,</text>
+        <text x="712" y="144">lặp tới khi hết.</text>
+      </svg>
+    </div>
+    <figcaption>Vệt (tracklet) gộp những lần xuất hiện chắc chắn là một người trước khi so ngoại hình; ràng buộc cùng ảnh chặn việc gộp hai người mặc giống nhau.</figcaption>
+  </figure>
+  <div class="prose">
+    <ol class="tight">
+      <li>Lấy tối đa 6.000 khung người rõ nhất (tin cậy × kích thước).</li>
+      <li>Nối thành vệt; mỗi vệt là một đơn vị, vector là trung bình vector toàn thân ghép vector đầu.</li>
+      <li>Gom các đơn vị bằng average linkage, khoảng cách cosine.</li>
+      <li>Tự chọn ngưỡng cắt: lớn nhất mà vẫn có không quá 2% số cặp “cùng ảnh” bị gộp chung.</li>
+      <li>Tách đệ quy các nhóm còn vi phạm; bỏ nhóm ít hơn N ảnh; nếu có thuộc tính, chỉ giữ nhóm có ít nhất 20% ảnh thấy rõ thuộc tính.</li>
+      <li>Bạn xem từng nhóm và gõ nhãn người (A, B, C… hoặc x nếu gom nhầm) vào bảng; app đếm số nhãn khác nhau.</li>
+    </ol>
+    <p><b>Đếm vật thể (🔢):</b> lấy các khung YOLO của ảnh đang chọn từ people.csv và objects.csv, vẽ khung có số thứ tự lên ảnh, và đếm theo loại. Máy có thể sót vật bị che, nên luôn nhìn lại ảnh có khung trước khi nộp.</p>
+  </div>
+</section>
+
+<!-- ================================================================ NỘP BÀI -->
+<section id="nop-bai">
+  <header class="prose">
+    <div class="eyebrow">8 · Module nộp bài</div>
+    <h2>Nộp bài: chín cửa kiểm tra trước khi gửi</h2>
+    <div class="sec-file">src/guard.py · src/qa_match.py · src/dres.py (Formatter)</div>
+  </header>
+  <div class="prose">
+    <p>Mỗi bài sai bị trừ điểm, nên mọi lần nộp, từ giao diện hay dòng lệnh, đều đi qua <code>SubmitGuard</code>. Trước đó, <code>Formatter</code> biến ảnh đang chọn thành đáp án đúng định dạng BTC:</p>
+  </div>
+  <div class="two">
+    <div>
+      <div class="box-label">KIS · ảnh 10_1528</div>
+<pre>{"mediaItemName": "day1_Kitchen_10_1528",
+ "mediaItemCollectionName": "castle5000"}</pre>
+    </div>
+    <div>
+      <div class="box-label">QA · đáp án gõ “3.”</div>
+<pre>{"text": "3"}
+(bỏ khoảng trắng thừa, bỏ dấu chấm cuối)</pre>
+    </div>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 940 640" style="min-width:780px" role="img"
+           aria-label="Chín cửa kiểm tra xếp theo thứ tự; trượt cửa nào thì dừng với thông báo tương ứng; qua hết thì gửi lên DRES và ghi sổ.">
+        <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <text x="250" y="24" class="s" text-anchor="middle">qua cửa → đi xuống</text>
+        <text x="720" y="24" class="s" text-anchor="middle">trượt → dừng, không gửi gì</text>
+
+        <rect class="n" x="40" y="40" width="420" height="40" rx="8"/><text x="250" y="65" text-anchor="middle">Đã tick 🔓 Tôi là người nộp bài</text>
+        <rect class="nb" x="520" y="40" width="400" height="40" rx="8"/><text x="536" y="65">🔒 Nút nộp bị khoá</text>
+        <rect class="n" x="40" y="98" width="420" height="40" rx="8"/><text x="250" y="123" text-anchor="middle">Đã chọn evaluation</text>
+        <rect class="nw" x="520" y="98" width="400" height="40" rx="8"/><text x="536" y="123">⚠️ Chọn evaluation trước</text>
+        <rect class="n" x="40" y="156" width="420" height="40" rx="8"/><text x="250" y="181" text-anchor="middle">QA: đáp án không rỗng, tối đa 5 từ</text>
+        <rect class="nw" x="520" y="156" width="400" height="40" rx="8"/><text x="536" y="181">⚠️ Rút gọn, hoặc tick Bỏ qua cảnh báo</text>
+        <rect class="n" x="40" y="214" width="420" height="40" rx="8"/><text x="250" y="239" text-anchor="middle">Không có lần bấm nào đang gửi (khoá)</text>
+        <rect class="nw" x="520" y="214" width="400" height="40" rx="8"/><text x="536" y="239">⏳ Bấm một lần thôi</text>
+        <rect class="n" x="40" y="272" width="420" height="40" rx="8"/><text x="250" y="297" text-anchor="middle">Hỏi DRES: task đang chạy, đúng loại KIS/QA</text>
+        <rect class="nb" x="520" y="272" width="400" height="40" rx="8"/><text x="536" y="297">⛔ Sai giai đoạn hoặc sai loại bài</text>
+        <rect class="n" x="40" y="330" width="420" height="40" rx="8"/><text x="250" y="355" text-anchor="middle">Task chưa có bài CORRECT</text>
+        <rect class="ng" x="520" y="330" width="400" height="40" rx="8"/><text x="536" y="355">✅ Đã đúng rồi, không nộp thêm</text>
+        <rect class="n" x="40" y="388" width="420" height="40" rx="8"/><text x="250" y="413" text-anchor="middle">Chưa từng gửi y hệt đáp án này</text>
+        <rect class="nb" x="520" y="388" width="400" height="40" rx="8"/><text x="536" y="413">⏭️ Bỏ qua để không bị trừ điểm</text>
+        <rect class="n" x="40" y="446" width="420" height="40" rx="8"/><text x="250" y="471" text-anchor="middle">Lần gửi trước của đáp án này không lỗi mạng</text>
+        <rect class="nw" x="520" y="446" width="400" height="40" rx="8"/><text x="536" y="471">⚠️ Xem Viewer, rồi tick Bỏ qua cảnh báo</text>
+        <rect class="n" x="40" y="504" width="420" height="40" rx="8"/><text x="250" y="529" text-anchor="middle">QA: không cùng nghĩa với bài đã gửi</text>
+        <rect class="nb" x="520" y="504" width="400" height="40" rx="8"/><text x="536" y="529">❌ chặn cứng nếu bài cũ WRONG · ⚠️ nếu đang chờ</text>
+
+        <rect class="na" x="40" y="566" width="420" height="52" rx="8"/>
+        <text x="250" y="588" class="b" text-anchor="middle">POST /api/v2/submit</text>
+        <text x="250" y="606" class="s" text-anchor="middle">ghi sổ: sent · rejected · uncertain (lỗi mạng)</text>
+        <rect class="n" x="520" y="566" width="400" height="52" rx="8"/>
+        <text x="536" y="588" class="b">Kết quả trả về</text>
+        <text x="536" y="606" class="s">⏳ INDETERMINATE (chờ chấm) · ✅ CORRECT · ❌ WRONG</text>
+
+        <path class="e" d="M250,80 V96" marker-end="url(#a8)"/><path class="e" d="M250,138 V154" marker-end="url(#a8)"/><path class="e" d="M250,196 V212" marker-end="url(#a8)"/><path class="e" d="M250,254 V270" marker-end="url(#a8)"/><path class="e" d="M250,312 V328" marker-end="url(#a8)"/><path class="e" d="M250,370 V386" marker-end="url(#a8)"/><path class="e" d="M250,428 V444" marker-end="url(#a8)"/><path class="e" d="M250,486 V502" marker-end="url(#a8)"/><path class="e" d="M250,544 V564" marker-end="url(#a8)"/>
+        <path class="e" d="M460,60 H518" marker-end="url(#a8)"/><path class="e" d="M460,118 H518" marker-end="url(#a8)"/><path class="e" d="M460,176 H518" marker-end="url(#a8)"/><path class="e" d="M460,234 H518" marker-end="url(#a8)"/><path class="e" d="M460,292 H518" marker-end="url(#a8)"/><path class="e" d="M460,350 H518" marker-end="url(#a8)"/><path class="e" d="M460,408 H518" marker-end="url(#a8)"/><path class="e" d="M460,466 H518" marker-end="url(#a8)"/><path class="e" d="M460,524 H518" marker-end="url(#a8)"/>
+        <path class="e" d="M460,592 H518" marker-end="url(#a8)"/>
+      </svg>
+    </div>
+    <figcaption>Đỏ là chặn hẳn, cam là chặn nhưng cho qua khi tick “Bỏ qua cảnh báo”, xanh lá là task đã xong. Cửa thứ năm trở đi đọc sổ ghi trên Drive, nên vẫn đúng sau khi Colab khởi động lại.</figcaption>
+  </figure>
+  <div class="prose">
+    <h3>“Cùng nghĩa” được hiểu thế nào</h3>
+    <p>Trọng tài chấm QA theo nghĩa, nên <code>qa_match.py</code> biến mỗi đáp án thành một tập khoá, và hai đáp án trùng nghĩa khi có chung một khoá.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Loại</th><th>Tính là cùng nghĩa</th><th>Cố ý không tính</th></tr></thead>
+      <tbody>
+        <tr><td>Số</td><td><code>3</code> = <code>ba</code> = <code>three</code> = <code>3 người</code>; <code>12</code> = <code>mười hai người</code></td><td><code>3</code> ≠ <code>3 4</code>; <code>năm 2024</code> ≠ <code>5</code></td></tr>
+        <tr><td>Có / không</td><td><code>có</code> = <code>yes</code>; <code>không</code> = <code>no</code> = <code>0</code></td><td></td></tr>
+        <tr><td>Màu</td><td><code>đỏ</code> = <code>red</code>; <code>xanh lá</code> = <code>green</code></td><td><code>xanh</code> một mình (lá hay dương?)</td></tr>
+        <tr><td>Chữ</td><td>khác hoa thường, dấu câu, khoảng trắng</td><td>khác dấu tiếng Việt: <code>bà</code> ≠ <code>ba</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">Sổ ghi chỉ lưu kết quả ngay lúc nộp. Bài đang chờ chấm (⏳) không tự đổi thành WRONG trong sổ khi trọng tài chấm xong, nên với những bài đó app chỉ cảnh báo chứ không chặn cứng.</div>
+</section>
+
+<!-- ================================================================ DRES -->
+<section id="dres">
+  <header class="prose">
+    <div class="eyebrow">9 · Module DRES</div>
+    <h2>Nói chuyện với DRES: lấy đề và nộp bài</h2>
+    <div class="sec-file">src/dres.py · app.py (fetch_question, submit_kis, submit_qa)</div>
+  </header>
+  <div class="prose">
+    <p>Sơ đồ dưới là một vòng KIS đầy đủ: bấm <b>📥 Lấy câu hỏi + Tìm</b>, chọn ảnh, bấm <b>📤 Nộp</b>.</p>
+  </div>
+  <figure>
+    <div class="fig">
+      <svg class="dg" viewBox="0 0 900 640" style="min-width:760px" role="img"
+           aria-label="Người dùng bấm lấy câu hỏi; app đăng nhập, hỏi task hiện tại, lấy gợi ý và báo ready, tìm ảnh, trả gallery; người dùng chọn ảnh và nộp; app kiểm tra rồi gửi submit, nhận kết quả và ghi sổ.">
+        <defs><marker id="a9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
+        <rect class="n" x="20" y="16" width="180" height="40" rx="8"/><text x="110" y="41" class="b" text-anchor="middle">Bạn (trình duyệt)</text>
+        <rect class="na" x="360" y="16" width="180" height="40" rx="8"/><text x="450" y="41" class="b" text-anchor="middle">App trên Colab</text>
+        <rect class="n" x="700" y="16" width="180" height="40" rx="8"/><text x="790" y="41" class="b" text-anchor="middle">DRES</text>
+        <path class="e dash" d="M110,56 V620 M450,56 V620 M790,56 V620"/>
+
+        <path class="e" d="M110,92 H448" marker-end="url(#a9)"/><text x="280" y="86" class="l" text-anchor="middle">bấm 📥 Lấy câu hỏi + Tìm</text>
+        <path class="e" d="M450,132 H788" marker-end="url(#a9)"/><text x="620" y="126" class="l" text-anchor="middle">POST /login (lần đầu, hoặc khi gặp 401)</text>
+        <path class="e" d="M450,172 H788" marker-end="url(#a9)"/><text x="620" y="166" class="l" text-anchor="middle">GET currentTask + state</text>
+        <path class="e dash" d="M790,212 H452" marker-end="url(#a9)"/><text x="620" y="206" class="l" text-anchor="middle">RUNNING · taskTemplateId</text>
+        <path class="e" d="M450,252 H788" marker-end="url(#a9)"/><text x="620" y="246" class="l" text-anchor="middle">GET …/hint (app thành một viewer)</text>
+        <path class="e" d="M450,292 H788" marker-end="url(#a9)"/><text x="620" y="286" class="l" text-anchor="middle">GET …/ready (báo sẵn sàng ngay)</text>
+        <path class="e" d="M450,326 H486 V346 H452" marker-end="url(#a9)"/><text x="496" y="341" class="l">giữ gợi ý đã tới giờ hiện, rồi tìm ảnh</text>
+        <path class="e dash" d="M450,386 H112" marker-end="url(#a9)"/><text x="280" y="380" class="l" text-anchor="middle">gallery kết quả</text>
+        <path class="e" d="M110,426 H448" marker-end="url(#a9)"/><text x="280" y="420" class="l" text-anchor="middle">chọn ảnh, bấm 📤 Nộp KIS</text>
+        <path class="e" d="M450,460 H486 V480 H452" marker-end="url(#a9)"/><text x="496" y="475" class="l">SubmitGuard: hỏi lại task, đọc sổ ghi</text>
+        <path class="e" d="M450,520 H788" marker-end="url(#a9)"/><text x="620" y="514" class="l" text-anchor="middle">POST /api/v2/submit</text>
+        <path class="e dash" d="M790,560 H452" marker-end="url(#a9)"/><text x="620" y="554" class="l" text-anchor="middle">202 INDETERMINATE · 200 CORRECT / WRONG</text>
+        <path class="e dash" d="M450,600 H112" marker-end="url(#a9)"/><text x="280" y="594" class="l" text-anchor="middle">nhật ký nộp bài + ghi submissions.jsonl</text>
+      </svg>
+    </div>
+    <figcaption>Gọi API hint đăng ký app như một viewer của task, và DRES chỉ sang task sau khi mọi viewer báo READY. Vì vậy app chỉ lấy đề khi task đang chạy và luôn báo READY ngay sau đó, để không giữ chân máy chủ.</figcaption>
+  </figure>
+  <div class="prose">
+    <ul class="tight">
+      <li><b>Phiên đăng nhập:</b> đăng nhập bằng username và mật khẩu nhập ở cell 3. Gặp 401 (phiên hết hạn) thì tự đăng nhập lại một lần.</li>
+      <li><b>Gợi ý theo thời gian:</b> DRES có thể hé lộ đề dần; app chỉ lấy những gợi ý đã tới giờ hiện trên Viewer, và bỏ gợi ý bị chứa trọn trong gợi ý sau.</li>
+      <li><b>Dòng lệnh:</b> <code>submit.py</code> làm được mọi việc trên (liệt kê evaluation, xem task, nộp KIS/QA) và cũng đi qua SubmitGuard.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ BẢN ĐỒ FILE -->
+<section id="ban-do-file">
+  <header class="prose">
+    <div class="eyebrow">10 · Bản đồ file</div>
+    <h2>File nào làm gì</h2>
+  </header>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>File</th><th>Vai trò</th><th>Chạy khi nào</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">app.py</td><td>Giao diện Gradio, nối các nút với module; hàm tìm 1 câu, tìm chuỗi, kiểm chứng VLM, tab Người</td><td>cell 6</td></tr>
+        <tr><td class="mono">build_index.py</td><td>Quét ảnh, ghi meta.csv, mã hoá ảnh bằng từng model</td><td>cell 4</td></tr>
+        <tr><td class="mono">build_people.py</td><td>YOLO người và vật thể, cắt toàn thân và vùng đầu, mã hoá</td><td>cell 4b</td></tr>
+        <tr><td class="mono">submit.py</td><td>Liệt kê evaluation, xem task, nộp bài từ dòng lệnh</td><td>cell 5</td></tr>
+        <tr><td class="mono">benchmark.py</td><td>Đo R@1/5/10/20/30 và MRR của các cấu hình tìm kiếm trên bench/kis_batch3.jsonl</td><td>cell 7</td></tr>
+        <tr><td class="mono">config.yaml</td><td>Model, trọng số, cách gộp điểm, dịch, VLM, DRES, định dạng nộp bài</td><td>mọi nơi</td></tr>
+        <tr><td class="mono">src/data.py</td><td>Quét thư mục ảnh, tách tên file thành giờ và frame</td><td>build</td></tr>
+        <tr><td class="mono">src/encoders.py</td><td>Bọc open_clip: mã hoá ảnh và chữ, chế độ chỉ-chữ</td><td>build, app</td></tr>
+        <tr><td class="mono">src/search.py</td><td>SearchEngine: điểm chữ và ảnh, z-score, lọc, top-k, gom sự kiện, chuỗi, ảnh lân cận</td><td>app</td></tr>
+        <tr><td class="mono">src/translate.py</td><td>Dịch Việt → Anh: Google rồi opus-mt offline, có cache</td><td>app</td></tr>
+        <tr><td class="mono">src/chain.py</td><td>ATLAS, bảng cụm từ nối, đọc đề E1/E2</td><td>app</td></tr>
+        <tr><td class="mono">src/vlm.py</td><td>Qwen2.5-VL: kiểm chứng Yes/No và hỏi đáp</td><td>app</td></tr>
+        <tr><td class="mono">src/people.py</td><td>PeopleIndex: tìm người, thuộc tính, vệt, gom nhóm có ràng buộc</td><td>app</td></tr>
+        <tr><td class="mono">src/objects.py</td><td>ObjectIndex: vẽ khung và đếm vật thể trên một ảnh</td><td>app</td></tr>
+        <tr><td class="mono">src/guard.py</td><td>SubmitGuard: chín cửa kiểm tra và sổ ghi nộp bài</td><td>app, submit.py</td></tr>
+        <tr><td class="mono">src/qa_match.py</td><td>So hai đáp án QA có cùng nghĩa không</td><td>guard</td></tr>
+        <tr><td class="mono">src/dres.py</td><td>DRESClient (API v2) và Formatter (định dạng đáp án)</td><td>app, submit.py</td></tr>
+        <tr><td class="mono">tests/</td><td>58 test chạy không cần model hay ảnh: ATLAS, đọc đề, cùng nghĩa QA, lớp bảo vệ, chuỗi trên index giả</td><td>máy local</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================================================================ GIỚI HẠN -->
+<section id="gioi-han">
+  <header class="prose">
+    <div class="eyebrow">11 · Giới hạn đã biết</div>
+    <h2>Những chỗ chưa đo hoặc chưa làm</h2>
+  </header>
+  <div class="prose">
+    <ul class="tight">
+      <li><b>Hệ số phạt của ATLAS</b> (α = β = 0.01) lấy từ hệ thống AIC, nơi điểm là cosine thô. Ở đây điểm là tổng z-score, thang lớn hơn, nên mức phạt thực tế mềm hơn. Chưa có bộ câu hỏi chuỗi có đáp án để chỉnh.</li>
+      <li><b>Benchmark với model thật</b> (cell 7) chưa chạy, nên trọng số 1.0 + 1.0 và cách gộp zsum chưa được so với các phương án khác trên dữ liệu này.</li>
+      <li><b>Chất lượng kiểm chứng VLM</b> chưa được đo; VLM có thể sai, luôn xem ảnh trước khi nộp.</li>
+      <li><b>Giờ nằm ở hai batch:</b> giờ 11 (Batch2 + Batch3) và giờ 16 (Batch1 + Batch2) được chia sang hai batch, nhưng không có tên file nào trùng. Mọi ảnh đều cùng một ngày (<code>day1</code>), nên gộp theo giờ là đúng; lọc theo batch sẽ chỉ thấy một phần của hai giờ này.</li>
+      <li><b>Sổ ghi không tự cập nhật kết quả chấm:</b> bài đang chờ chấm vẫn ghi ⏳ dù trọng tài đã chấm xong.</li>
+    </ul>
+  </div>
+  <footer>Viết từ code trong thư mục castle5000-dres-retrieval. Số 12.653 người và kích thước index lấy từ log cell 6 lần chạy gần nhất.</footer>
+</section>
+
+</div>
