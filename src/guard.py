@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import threading
 import time
 from pathlib import Path
@@ -51,7 +52,7 @@ def explain(code: int, body: dict) -> str:
 
 def normalize_qa(answer: str) -> str:
     """Quy chế: không dấu cách thừa đầu/cuối. Gộp khoảng trắng lặp, bỏ dấu chấm cuối câu."""
-    a = re.sub(r"\s+", " ", (answer or "").strip())
+    a = re.sub(r"\s+", " ", unicodedata.normalize("NFC", answer or "").strip())
     return a.rstrip(".").strip()
 
 

@@ -26,9 +26,15 @@ class PeopleIndex:
         d = Path(cfg["index_dir"]) / "people"
         self.p = pd.read_csv(d / "people.csv")
         key = str(self.p.model.iat[0]) if len(self.p) else cfg["models"][0]["key"]
-        self.X = _norm(np.load(d / f"emb_{key}.npy"))  # toàn thân
+        ep = d / f"emb_{key}.npy"
+        if not ep.exists():
+            raise FileNotFoundError(f"chưa có {ep.name} — cell 4b chạy với --skip-embed hoặc chưa xong phần embedding")
+        self.X = _norm(np.load(ep))  # toàn thân
         hp = d / f"emb_head_{key}.npy"
         self.H = _norm(np.load(hp)) if hp.exists() else None  # vùng đầu (kính, mũ, camera...)
+        if len(self.X) != len(self.p) or (self.H is not None and len(self.H) != len(self.p)):
+            raise ValueError(f"embedding người ({len(self.X)}) không khớp people.csv ({len(self.p)}) — "
+                             f"cell 4b chưa chạy xong phần embedding (hoặc chạy với --skip-embed)")
         if self.H is None:
             print("[people] chưa có embedding vùng đầu -> thuộc tính chỉ chấm trên toàn thân "
                   "(chạy lại build_people.py để có)")
