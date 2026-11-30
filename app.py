@@ -9,6 +9,7 @@ import argparse
 
 import pandas as pd
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -20,6 +21,7 @@ from src import translate as tr
 from src.config import load_config
 from src.dres import DRESClient, Formatter
 from src.search import SearchEngine
+from src.vlm import _is_vietnamese as _is_vi
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", default=None)
@@ -42,10 +44,12 @@ if VLM_CFG.get("enabled", False):
 
     VLM = VLMAssistant(VLM_CFG)
 OBJECTS = None
-if (Path(CFG["index_dir"]) / "people" / "people.csv").exists():
+try:  # có index/people (cell 4b) -> đọc sẵn; chưa có -> chế độ live (YOLO trên ảnh đang xem)
     from src.objects import ObjectIndex
 
     OBJECTS = ObjectIndex(CFG, ENGINE)
+except Exception as e:
+    print("[objects] không dùng được đếm YOLO:", e)
 PEOPLE = None
 if (Path(CFG["index_dir"]) / "people" / "people.csv").exists():
     try:
@@ -115,8 +119,11 @@ def log_line(msg: str, log: str) -> str:
 # ------------------------------------------------------------------ search
 def _prep(vi: str, en: str, retranslate: bool) -> tuple[str, str, str]:
     """-> (vi, en hiển thị, en dùng cho model). Dịch hỏng thì model chỉ-tiếng-Anh bị bỏ qua."""
+    vi, en = QA.nfc(vi), QA.nfc(en)
     if not CFG["translate"]:
         return vi, en or vi, en or vi
+    if vi and (retranslate or not en) and not _is_vi(vi):  # gõ thẳng tiếng Anh -> không cần dịch
+        return vi, vi, vi
     if vi and (retranslate or not en):
         en, src = tr.translate(vi)
         if src == "lỗi":
@@ -197,20 +204,6 @@ def maybe_rerank(auto, rows, vi, en, n, items):
     return do_rerank(rows, vi, en, n, items)
 
 
-def count_objects(sel, only, conf):
-    if OBJECTS is None:
-        return gr.update(), "Chưa có chỉ mục vật thể — chạy build_people.py (cell 4b) bản mới."
-    if sel is None:
-        return gr.update(), "Chọn 1 ảnh trước."
-    path, counts = OBJECTS.annotate(int(sel), float(conf), only or "")
-    if not counts:
-        return path, "Không phát hiện được gì ở ngưỡng này."
-    lines = " · ".join(f"**{n}** × {k}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
-    warn = "" if OBJECTS.has_objects else " (chỉ có người — chạy lại cell 4b để có vật thể)"
-    return path, (f"YOLO đếm được: {lines}{warn}. Đối chiếu từng khung trên ảnh: vật bị che có thể bị sót, "
-                  f"vật nhỏ có thể bị nhầm.")
-
-
 def select_row(row: int):
     nb = ENGINE.neighbors(row, 12)
     items = [(thumb(r), caption(r) + (" ◀" if r == row else "")) for r in nb]
@@ -247,51 +240,11 @@ def task_info(eval_id):
     return f"Task hiện tại: **{t.get('name')}** — nhóm `{t.get('taskGroup')}`, loại `{t.get('taskType')}`"
 
 
-def fetch_question(eval_id, cur_vi, cur_q):
-    """Lấy câu hỏi đang hiện trên Viewer -> điền vào ô truy vấn + ô câu hỏi VLM."""
-    if not eval_id:
-        return cur_vi, cur_q, "Chưa chọn evaluation"
-    try:
-        text, t, why = DRES.task_text(eval_id)
-    except Exception as e:
-        return cur_vi, cur_q, f"⚠️ {e}"
-    info = task_info(eval_id)
-    if not text:
-        return cur_vi, cur_q, info + f" — không lấy được câu hỏi ({why}), chép tay từ Viewer"
-    return text, text, info
-
-
 def submit_kis(eval_id, sel, allowed, override, log):
     if sel is None:
         return log_line("⚠️ Chọn 1 ảnh trước khi nộp", log)
     ans = FMT.kis_answer(ENGINE.row_info(sel))
     return log_line(GUARD.submit(eval_id, ans, "kis", allowed=allowed, override=override)[1], log)
-
-
-def submit_qa(eval_id, answer, sel, allowed, override, log):
-    if not (answer or "").strip():
-        return log_line("⚠️ Nhập câu trả lời QA", log)
-    ans = FMT.qa_answer(answer, ENGINE.row_info(sel) if sel is not None else None)
-    return log_line(GUARD.submit(eval_id, ans, "qa", allowed=allowed, override=override)[1], log)
-
-
-# --------------------------------------------------------------------- VLM
-def ask_vlm(question, sel, with_nb):
-    if VLM is None:
-        return "VLM đang tắt (vlm.enabled: false trong config)"
-    if sel is None:
-        return "Chọn 1 ảnh trước"
-    rows = [sel]
-    if with_nb:
-        nb = ENGINE.neighbors(sel, 2)
-        rows = nb  # ảnh đang chọn + 2 frame trước + 2 frame sau
-    t0 = time.time()
-    try:
-        ans = VLM.ask(question, [ENGINE.path(r) for r in rows])
-    except Exception as e:
-        return f"⚠️ Lỗi VLM: {type(e).__name__}: {e}"
-    print(f"[vlm] {time.time() - t0:.1f}s")
-    return ans
 
 
 # ------------------------------------------------------------------ PEOPLE
@@ -416,54 +369,563 @@ def p_member_select(mem, evt: gr.SelectData):
     return list(_p_select(int(mem[evt.index])))
 
 
+# ---------------------------------------------------------------------- QA
+from src import qa as QA  # noqa: E402
+from src.guard import normalize_qa  # noqa: E402
+
+QA_CLASSES = ["person"]
+if OBJECTS is not None and OBJECTS.live:
+    from src.objects import COCO
+
+    QA_CLASSES += COCO[1:]
+elif OBJECTS is not None and len(OBJECTS.det):
+    QA_CLASSES += [n for n in OBJECTS.det.name.value_counts().index if n != "person"]
+LIVE_NOTE = ("Chưa chạy cell 4b nên YOLO chỉ chạy trên ảnh bạn bấm vào (+ khung lân cận). "
+             "Muốn xếp hạng toàn bộ dữ liệu thì chạy cell 4b (có thể thêm --skip-embed cho nhanh).")
+
+
+def _det():
+    return OBJECTS.det if OBJECTS is not None else None
+
+
+def qa_prepare(question):
+    """Câu hỏi -> (loại + mẹo, mô tả cảnh tự tách để tìm ảnh)."""
+    q = (question or "").strip()
+    if not q:
+        return "", ""
+    t, hint = QA.classify(q)
+    return f"**Loại câu hỏi:** {QA.LABEL[t]} — {hint}", QA.scene_query(q)
+
+
+def _qa_caption(row, cls, conf, score=None, extra=""):
+    if cls and _det() is not None and OBJECTS.known(row):  # số lượng đặt ĐẦU chú thích để không bị cắt
+        return f"{QA.count_in_row(_det(), row, cls, conf)} {cls} · " + caption(row, score, extra)
+    return caption(row, score, extra)
+
+
+def qa_search(scene, hours, cls, conf, dedup, gap):
+    t0 = time.time()
+    scene = (scene or "").strip()
+    if not scene:
+        return [], [], "Nhập mô tả cảnh (hoặc bấm 📈 để xếp ảnh theo số lượng)."
+    vi, en_show, en_use = _prep(scene, "", True)
+    mask = ENGINE.mask(hours or "", "")
+    s = ENGINE.text_scores(vi, en_use, True)
+    if dedup:
+        ev = ENGINE.topk_events(s, 60, mask, int(gap))
+        rows = [r for r, _, _ in ev]
+        items = [(thumb(r), _qa_caption(r, cls, conf, sc, f" (+{n - 1})" if n > 1 else "")) for r, sc, n in ev]
+    else:
+        res = ENGINE.topk(s, 60, mask)
+        rows = [r for r, _ in res]
+        items = [(thumb(r), _qa_caption(r, cls, conf, sc)) for r, sc in res]
+    note = "" if (en_use or not CFG["translate"]) else " ⚠️ dịch lỗi"
+    return items, rows, f"{len(rows)} cảnh khớp nhất ({time.time() - t0:.2f}s) · EN: {en_show}{note}"
+
+
+def qa_crowded(cls, conf, scope, hours, rows, dedup, gap):
+    """Xếp ảnh theo số lượng 'cls' (YOLO) — toàn bộ dữ liệu / trong kết quả tìm cảnh / trong giờ đã lọc."""
+    if _det() is None:
+        return [], [], "Chưa có chỉ mục YOLO — chạy build_people.py (Colab: cell 4b)."
+    cls = (cls or "person").strip()
+    allowed = None
+    t0, n_new = time.time(), 0
+    if scope == "Trong kết quả tìm cảnh":
+        if not rows:
+            return [], [], "Chưa có kết quả tìm cảnh — bấm 🔎 Tìm cảnh trước, hoặc chọn phạm vi khác."
+        allowed = list(rows)
+    elif scope == "Trong giờ đã lọc" and (hours or "").strip():
+        m = ENGINE.mask(hours, "")
+        allowed = [i for i in range(ENGINE.N) if m[i]]
+    if OBJECTS.live:
+        if allowed is None:
+            return [], [], "📈 trên TOÀN BỘ dữ liệu cần cell 4b. Hiện chỉ xếp được *Trong kết quả tìm cảnh* hoặc " \
+                           "*Trong giờ đã lọc* (máy chạy YOLO ngay trên các ảnh đó; cả 1 giờ ~370 ảnh sẽ mất một lúc). " + LIVE_NOTE
+        n_new = sum(1 for r in allowed if not OBJECTS.known(r))
+        OBJECTS.ensure(allowed)
+    ranked = QA.most_crowded(_det(), cls, float(conf), allowed, top=2000)
+    if not ranked:
+        return [], [], f"Không có ảnh nào có '{cls}' ở ngưỡng {conf:.2f}."
+    if dedup:  # mỗi sự kiện chỉ giữ ảnh có số lượng cao nhất -> thấy các KHOẢNH KHẮC khác nhau
+        kept = []
+        for r, n in ranked:
+            if all(not (ENGINE.video[r] == ENGINE.video[k] and abs(ENGINE.frame[r] - ENGINE.frame[k]) <= int(gap))
+                   for k, _ in kept):
+                kept.append((r, n))
+            if len(kept) >= 60:
+                break
+        ranked = kept
+    ranked = ranked[:60]
+    top = ranked[0][1]
+    n_top = sum(1 for _, n in ranked if n == top)
+    items = [(thumb(r), f"{n} {cls} · {ENGINE.meta.stem.iat[r]}") for r, n in ranked]
+    where = {"Toàn bộ dữ liệu": "toàn bộ dữ liệu", "Trong kết quả tìm cảnh": "các cảnh vừa tìm"}.get(
+        scope, f"giờ {hours}" if (hours or "").strip() else "toàn bộ dữ liệu")
+    md = (f"📈 Nhiều **{cls}** nhất trong {where}: **{top}** ({n_top} khoảnh khắc đạt mức này, "
+          f"{time.time() - t0:.1f}s{f', YOLO vừa chạy trên {n_new} ảnh' if OBJECTS.live and n_new else ''}). "
+          f"YOLO hay **đếm thiếu** người bị che/quay lưng và có thể đếm nhầm vật nhỏ → bấm vào ảnh để xem khung "
+          f"và số đếm ở các khung lân cận, đếm lại bằng mắt trước khi nộp.")
+    if cls not in QA_CLASSES:
+        md += f"\n\n⚠️ '{cls}' không có trong dữ liệu YOLO (80 lớp COCO, tên tiếng Anh). Vật ngoài COCO phải đếm bằng mắt."
+    return items, [r for r, _ in ranked], md
+
+
+def qa_view(row, cls, conf):
+    """Ảnh có khung + số đếm ảnh này và ±3 khung lân cận + gợi ý số để điền."""
+    cls = (cls or "").strip()
+    if OBJECTS is not None:
+        OBJECTS.ensure(ENGINE.neighbors(row, 3))
+    nb = ENGINE.neighbors(row, 12)
+    nb_items = [(thumb(r), _qa_caption(r, cls, conf) + (" ◀" if r == row else "")) for r in nb]
+    head = f"**{ENGINE.meta.stem.iat[row]}** — giờ `{ENGINE.video[row]}`, frame `{ENGINE.frame[row]}`"
+    if OBJECTS is None:
+        return row, ENGINE.path(row), head + "\n\n(chưa có chỉ mục YOLO)", nb_items, nb, ""
+    path, counts = OBJECTS.annotate(int(row), float(conf), cls if cls in QA_CLASSES else "")
+    if cls not in QA_CLASSES:  # không chọn vật / vật YOLO không biết -> ảnh gốc, không vẽ khung vật khác
+        path = ENGINE.path(row)
+    n_here = QA.count_in_row(_det(), row, cls, conf) if cls else 0
+    md = head
+    if cls:
+        around = QA.neighbor_counts(_det(), ENGINE, row, cls, conf, 3)
+        seq = " ".join(f"**{n}**" if r == row else str(n) for r, n in around)
+        vals = [n for _, n in around]
+        md += (f"\n\n🔢 **{n_here} {cls}** trong ảnh này · ±3 khung: {seq} (cao nhất {max(vals)}). "
+               f"Số khác nhau giữa các khung → có người bị che: đếm bằng mắt trên khung rõ nhất.")
+    others = " · ".join(f"{v} {k}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1]) if k != cls)
+    if others and not cls:
+        md += f"\n\nYOLO thấy: {others}"
+    return row, path, md, nb_items, nb, (str(n_here) if cls else "")
+
+
+def qa_select(rows, cls, conf, evt: gr.SelectData):
+    if not rows or evt.index is None:
+        return [gr.update()] * 6
+    return qa_view(rows[evt.index], cls, conf)
+
+
+def qa_preview(answer):
+    a = normalize_qa(answer)
+    if not a:
+        return ""
+    n = len(a.split())
+    lim = int(CFG["submission"].get("max_qa_words", 5))
+    warn = f" ⚠️ dài hơn {lim} từ — rút gọn (hệ thống sẽ chặn)" if n > lim else ""
+    return f"Sẽ nộp: `{json.dumps(FMT.qa_answer(a, None), ensure_ascii=False)}` · {n} từ{warn}"
+
+
+def qa_ask(question, sel, mode):
+    if VLM is None:
+        return "VLM đang tắt (vlm.enabled: false trong config)"
+    if sel is None:
+        return "Chọn 1 ảnh trước"
+    rows = [sel] if mode == "1 ảnh" else ENGINE.neighbors(sel, 1 if mode == "3 khung liên tiếp" else 2)
+    t0 = time.time()
+    try:
+        ans = VLM.ask(question, [ENGINE.path(r) for r in rows])
+    except Exception as e:
+        return f"⚠️ Lỗi VLM: {type(e).__name__}: {e}"
+    print(f"[vlm] {len(rows)} ảnh, {time.time() - t0:.1f}s")
+    return ans
+
+
+def qa_people(question, sel, conf, only_ids):
+    """Cắt từng người (khung YOLO) -> hỏi VLM riêng từng người -> gộp câu trả lời. Số người = số trên ảnh có khung."""
+    if OBJECTS is None:
+        return gr.update(), [], gr.update(), "Chưa có chỉ mục YOLO — chạy build_people.py (cell 4b)."
+    if sel is None:
+        return gr.update(), [], gr.update(), "Chọn 1 ảnh trước."
+    from src.vlm import person_crop
+
+    boxes = QA.person_boxes(_det(), int(sel), float(conf))
+    path, _ = OBJECTS.annotate(int(sel), float(conf), "person")
+    if not boxes:
+        return path, [], gr.update(), "YOLO không thấy người nào ở ngưỡng này — hạ ngưỡng tin cậy."
+    ids = list(range(1, len(boxes) + 1))
+    want = {int(x) for x in re.findall(r"\d+", only_ids or "")}
+    if want:
+        ids = [i for i in ids if i in want]
+    out_dir = Path(CFG["index_dir"]) / "person_crops"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    crops = []
+    with Image.open(ENGINE.path(int(sel))) as im:
+        im = im.convert("RGB")
+        for i in ids:
+            p = out_dir / f"{sel}_{i}.jpg"
+            person_crop(im, boxes[i - 1]).save(p, quality=90)
+            crops.append(str(p))
+    if VLM is None:
+        return path, [(c, f"#{i}") for c, i in zip(crops, ids)], gr.update(), (
+            "VLM đang tắt — xem ảnh cắt từng người bằng mắt (vlm.enabled: true để máy trả lời).")
+    t0 = time.time()
+    try:
+        ans = VLM.ask_people(question, ENGINE.path(int(sel)), [boxes[i - 1] for i in ids])
+    except Exception as e:
+        return path, [(c, f"#{i}") for c, i in zip(crops, ids)], gr.update(), f"⚠️ Lỗi VLM: {type(e).__name__}: {e}"
+    best, ranked = QA.aggregate(ans)
+    summary = " · ".join(f"**{a}** ×{n}" for a, n in ranked)
+    md = (f"👥 Hỏi {len(ids)} người ({time.time() - t0:.1f}s): {summary}. Gợi ý: **{best}** (bỏ 'không cầm gì'). "
+          f"Ảnh cắt nhỏ/mờ hay bị VLM đoán bừa — đối chiếu từng ảnh cắt và 2–3 khung lân cận.")
+    return path, [(c, f"#{i}: {a}") for c, i, a in zip(crops, ids, ans)], best, md
+
+
+def qa_distinct(question, attr_text, min_size):
+    """Đếm số người KHÁC NHAU trong toàn bộ dữ liệu (có/không thuộc tính), tự động:
+    1) gom mọi khung người thành nhóm = 1 người (ngưỡng tự chọn, cùng khung hình thì tách);
+    2) có thuộc tính: VLM kiểm tra 3 ảnh điển hình của mỗi nhóm (không có VLM -> điểm thuộc tính CLIP);
+    3) số nhóm đạt = ước lượng; chặn dưới = số nhóm đạt cùng xuất hiện nhiều nhất trong 1 ảnh."""
+    if PEOPLE is None:
+        return [], "Chưa có chỉ mục người đầy đủ — chạy cell 4b **không** có `--skip-embed` rồi mở lại app.", "", {}
+    from src.vlm import person_crop
+
+    t0 = time.time()
+    attr_t = (attr_text or "").strip() or QA.people_attr(question)
+    groups, used, conflict = PEOPLE.cluster(0.0, int(min_size), None, 1.0, False)
+    if not groups:
+        return [], "Không gom được nhóm nào — giảm 'Bỏ nhóm ít hơn N ảnh'.", "", {}
+    how = ""
+    if attr_t:
+        if VLM is not None:
+            out_dir = Path(CFG["index_dir"]) / "person_crops"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            desc = f"người trong khung đỏ {attr_t}" if _is_vi(attr_t) else f"the person in the red box {attr_t}"
+            for g in groups:
+                paths = []
+                for pid in PEOPLE.order_members(g["members"])[:2]:
+                    r = PEOPLE.p.iloc[pid]
+                    p = out_dir / f"p{pid}.jpg"
+                    if not p.exists():
+                        with Image.open(ENGINE.path(int(r.row))) as im:
+                            person_crop(im.convert("RGB"), (r.x1, r.y1, r.x2, r.y2)).save(p, quality=90)
+                    paths.append(str(p))
+                g["score"] = float(sum(VLM.verify(desc, paths)) / len(paths))
+            keep = [g for g in groups if g["score"] >= 0.5]
+            how = "VLM kiểm tra 2 ảnh điển hình mỗi nhóm"
+        else:
+            attr, _ = _attr(attr_t)
+            gz = PEOPLE.cluster(used, int(min_size), attr, 1.0, False)[0]  # cùng ngưỡng -> cùng nhóm, có attr_frac
+            groups = gz
+            for g in groups:
+                g["score"] = g["attr_frac"]
+            keep = [g for g in groups if g["score"] >= 0.5]
+            how = "điểm thuộc tính CLIP (VLM đang tắt — kém tin cậy hơn)"
+    else:
+        keep = groups
+        for g in keep:
+            g["score"] = None
+    # chặn dưới: số nhóm đạt cùng có mặt trong 1 ảnh
+    from collections import defaultdict
+
+    per_row = defaultdict(set)
+    for gi, g in enumerate(keep):
+        for pid in g["members"]:
+            per_row[int(PEOPLE.p.row.iat[pid])].add(gi)
+    lb_row, lb = max(per_row.items(), key=lambda kv: len(kv[1]), default=(None, set()))
+    what = f"người **{attr_t}**" if attr_t else "người"
+    st = {"reps": [g["rep"] for g in keep], "sizes": [g["size"] for g in keep],
+          "scores": [g["score"] for g in keep], "parent": list(range(len(keep))), "removed": [], "sel": [],
+          "head": (f"Gom {len(groups)} nhóm từ {len(PEOPLE.p)} khung người{', ' + how if how else ''} "
+                   f"({time.time() - t0:.0f}s). Máy đếm ban đầu: **{len(keep)}**; ít nhất **{len(lb)}** (cùng có mặt "
+                   f"trong ảnh {ENGINE.meta.stem.iat[lb_row] if lb_row is not None else '—'})."), "what": what}
+    return (*_dview(st), st)
+
+
+def _droot(st, i):
+    while st["parent"][i] != i:
+        i = st["parent"][i]
+    return i
+
+
+def _dview(st):
+    """-> (ảnh gallery, markdown, đáp án). Đếm = số nhóm gốc còn lại sau khi gộp / bỏ."""
+    items = []
+    for i, pid in enumerate(st["reps"]):
+        r = _droot(st, i)
+        tag = " ✗ bỏ" if r in st["removed"] else (f" = #{r + 1}" if r != i else "")
+        sc = st["scores"][i]
+        items.append((PEOPLE.thumb(pid), ("☑ " if i in st["sel"] else "") + f"#{i + 1}{tag} · {st['sizes'][i]} ảnh"
+                      + (f" · {sc:.2f}" if sc is not None else "")))
+    roots = {_droot(st, i) for i in range(len(st["reps"]))} - set(st["removed"])
+    sel = ", ".join(f"#{i + 1}" for i in st["sel"]) or "—"
+    md = (f"### 👉 Số người: **{len(roots)}** {st['what']} khác nhau\n{st['head']}\n\n"
+          f"**Sửa cho đúng** (máy hay tách 1 người thành nhiều nhóm): bấm các ảnh là CÙNG 1 người → **🔗 Cùng 1 "
+          f"người**. Bấm ảnh sai thuộc tính / không phải người → **🗑️ Bỏ**. Số ở trên tự cập nhật và tự điền vào ô "
+          f"đáp án. Đang chọn: {sel}")
+    return items, md, str(len(roots))
+
+
+def qa_dpick(st, evt: gr.SelectData):
+    if not st or evt.index is None:
+        return gr.update(), gr.update(), gr.update(), st, gr.update(), gr.update(), gr.update()
+    i = int(evt.index)
+    st["sel"] = [x for x in st["sel"] if x != i] if i in st["sel"] else st["sel"] + [i]
+    pid = int(st["reps"][i])
+    return (*_dview(st), st, PEOPLE.boxed(pid), info_md(PEOPLE.row_of(pid)) + "\n\n🟥 Người được khoanh đỏ",
+            PEOPLE.row_of(pid))
+
+
+def qa_dmerge(st):
+    if not st or len(st["sel"]) < 2:
+        return gr.update(), gr.update(), gr.update(), st
+    r0 = _droot(st, st["sel"][0])
+    for i in st["sel"][1:]:
+        st["parent"][_droot(st, i)] = r0
+    st["sel"] = []
+    return (*_dview(st), st)
+
+
+def qa_dremove(st):
+    if not st or not st["sel"]:
+        return gr.update(), gr.update(), gr.update(), st
+    st["removed"] = sorted(set(st["removed"]) | {_droot(st, i) for i in st["sel"]})
+    st["sel"] = []
+    return (*_dview(st), st)
+
+
+def qa_dreset(st):
+    if not st:
+        return gr.update(), gr.update(), gr.update(), st
+    st.update(parent=list(range(len(st["reps"]))), removed=[], sel=[])
+    return (*_dview(st), st)
+
+
+# ---------------------------------------------------------- QA tự động (1 nút)
+_DIST_CACHE = {}
+
+
+def _vlm_or_none(question, rows):
+    if VLM is None:
+        return None
+    try:
+        return VLM.ask(question, [ENGINE.path(r) for r in rows])
+    except Exception as e:
+        return f"⚠️ {e}"
+
+
+def _answer_on(question, t, row, conf):
+    """Trả lời câu hỏi trên 1 ảnh đã chọn -> (đáp án gợi ý, giải thích markdown, cập nhật thêm)."""
+    extra = {}
+    if t == "time":
+        return str(ENGINE.video[row]), f"Giờ = phần đầu tên ảnh **{ENGINE.meta.stem.iat[row]}** → **{ENGINE.video[row]}**.", extra
+    if t in ("count", "max_count"):
+        cls = QA.count_target(question)
+        n = vn = None
+        if cls and OBJECTS is not None:
+            OBJECTS.ensure(ENGINE.neighbors(row, 3))
+            n = QA.count_in_row(_det(), row, cls, conf)
+        v = _vlm_or_none(question, [row])
+        if v is not None:
+            vn = QA.to_number(v)
+        nums = [x for x in (n, vn) if x is not None]
+        ans = str(max(nums)) if nums else ""
+        parts = []
+        if n is not None:
+            parts.append(f"YOLO thấy **{n}** (khung đỏ trên ảnh)")
+        elif not cls:
+            parts.append("YOLO không đếm được vật này (ngoài 80 loại nó biết)")
+        if v is not None:
+            parts.append(f"VLM nói **{v}**")
+        why = " — lấy số lớn hơn vì cả hai hay đếm **thiếu**" if len(nums) == 2 and n != vn else ""
+        return ans, " · ".join(parts) + f" → điền **{ans or '?'}**{why}.", extra
+    if t == "holding" and VLM is not None and PEOPLE is not None and not QA.is_multi(question):
+        # câu về 1 người: chọn người trong ảnh khớp mô tả nhất (chỉ mục người), hỏi riêng người đó
+        pids = PEOPLE.p.index[PEOPLE.p.row == row].to_numpy()
+        scene = QA.scene_query(question)
+        if len(pids) and scene:
+            vi, _, en_use = _prep(scene, "", True)
+            s = PEOPLE.X[pids] @ PEOPLE._text_vec(vi, en_use)
+            pid = int(pids[int(s.argmax())])
+            r = PEOPLE.p.loc[pid]
+            v = VLM.ask_people(question, ENGINE.path(row), [(r.x1, r.y1, r.x2, r.y2)])[0]
+            extra.update({qa_boxed: PEOPLE.boxed(pid)})
+            return v, (f"Người khớp mô tả nhất trong ảnh được **khoanh đỏ** (ảnh bên phải) — kiểm tra đúng người chưa. "
+                       f"VLM (ảnh cắt phóng to người đó): **{v}**."), extra
+    if t == "holding" and VLM is not None and OBJECTS is not None:
+        path, gal, best, md = qa_people(question, row, conf, "")
+        extra.update({qa_pgal: gal, qa_boxed: path})
+        return best, md + " (Xem từng người trong *🔧 Công cụ thủ công*.)", extra
+    if VLM is None:
+        return "", "VLM đang tắt — xem ảnh và tự trả lời.", extra
+    rows = ENGINE.neighbors(row, 1) if t == "action" else [row]
+    v = _vlm_or_none(question, rows)
+    return v, f"VLM trả lời (dựa trên {'3 khung liên tiếp' if len(rows) > 1 else '1 ảnh'}): **{v}**.", extra
+
+
+def _view_updates(row, question, t, conf):
+    cls = QA.count_target(question) if t in ("count", "max_count") else None
+    sel, path, md, nb_items, nb, cnt = qa_view(row, cls or "", conf)
+    if not cls:
+        path = ENGINE.path(row)  # câu không phải đếm: ảnh gốc, không vẽ khung
+    return {qa_sel: sel, qa_boxed: path, qa_info: md, qa_nb_gallery: nb_items, qa_nb: nb, qa_cnt: cnt}
+
+
+def qa_auto(question, conf):
+    """1 nút: nhận loại câu -> tìm cảnh / đếm / hỏi VLM -> điền gợi ý đáp án. Trả từng bước để người dùng thấy tiến độ."""
+    q = QA.nfc(question).strip()
+    if not q:
+        yield {qa_out: "Nhập câu hỏi trước."}
+        return
+    t0 = time.time()
+    t, hint = QA.classify(q)
+    scene = QA.scene_query(q)
+    head = f"**Loại câu:** {QA.LABEL[t]}"
+    base = {qa_type: f"{head} — {hint}", qa_scene: scene, qa_dattr: QA.people_attr(q),
+            qa_dacc: gr.Accordion(open=t == "people_distinct")}
+    if t == "people_distinct":
+        attr, key = QA.people_attr(q), (QA.people_attr(q), VLM is not None)
+        yield {**base, qa_gallery: [], qa_rows: [], qa_status: "", qa_boxed: None, qa_info: "", qa_nb_gallery: [],
+               qa_out: f"{head} — ⏳ đang gom người trong toàn bộ dữ liệu"
+                               f"{' và cho VLM kiểm tra thuộc tính' if attr and VLM else ''}… (lần đầu ~1 phút)"}
+        if key not in _DIST_CACHE:
+            _DIST_CACHE[key] = qa_distinct(q, attr, 20)
+        items, md, ans, st = _DIST_CACHE[key]
+        st = {**st, "parent": list(st.get("parent", [])), "removed": [], "sel": []}
+        yield {qa_out: f"{head} — máy đếm **{ans}** ({time.time() - t0:.0f}s). Máy hay tách 1 người thành 2 nhóm → "
+                       f"mở mục **👥 Đếm người khác nhau** bên dưới, gộp các ảnh cùng 1 người, số sẽ tự giảm.",
+               qa_dgal: items, qa_dmd: md, qa_ans: ans, qa_dst: st}
+        return
+    cls = QA.count_target(q) if t in ("count", "max_count") else None
+    base[qa_cls] = cls or ""  # bấm ảnh khác vẫn đếm đúng loại vật này; vật YOLO không biết -> không vẽ khung
+    no_scene = t == "count" and cls and cls != "person" and len(scene.split()) <= 3
+    if t == "max_count" or no_scene:
+        cls = cls or "person"
+        name = scene if no_scene else cls
+        yield {**base, qa_out: f"{head} — ⏳ đang xếp mọi ảnh theo số *{name}*…"}
+        items, rows, md = qa_crowded(cls, conf, "Toàn bộ dữ liệu", "", [], True, 30)
+        if not rows:
+            yield {qa_out: f"{head} — {md}", qa_gallery: [], qa_rows: []}
+            return
+        row = rows[0]
+        yield {qa_gallery: items, qa_rows: rows, **_view_updates(row, q, "count", conf),
+               qa_status: f"Ảnh xếp theo số **{cls}** YOLO đếm được, nhiều nhất trước (mỗi sự kiện 1 ảnh).",
+               qa_out: f"{head} — ⏳ đang kiểm tra ảnh nhiều nhất {ENGINE.meta.stem.iat[row]}…"}
+        ans, md2, extra = _answer_on(q, "count", row, conf)
+        if re.search(r"lúc nào|khi nào|mấy giờ|giờ nào|thời điểm|when|what time", q.lower()):
+            ans = str(ENGINE.video[row])
+            md2 += f" Câu hỏi hỏi **thời điểm** → điền giờ của ảnh đó: **{ans}**."
+        why = ("Câu hỏi không nói cảnh nào → máy lấy **ảnh có nhiều nhất**" if no_scene
+               else "Máy lấy **ảnh có nhiều nhất**")
+        yield {qa_ans: ans, **extra,
+               qa_out: (f"{head}  \n**Máy đã làm:** {why} *{name}* trong toàn bộ dữ liệu (lưới bên dưới, nhiều → ít): "
+                        f"ảnh **{ENGINE.meta.stem.iat[row]}**.  \n**Kết quả:** {md2}  \n**Bạn cần:** nhìn ảnh bên "
+                        f"phải đếm lại; xem 2–3 ảnh đầu lưới (YOLO có thể xếp sai thứ tự). ({time.time() - t0:.0f}s)")}
+        return
+    yield {**base, qa_out: f"{head} — ⏳ đang tìm cảnh: *{scene}*…"}
+    items, rows, st = qa_search(scene, "", cls or "", conf, True, 30)
+    if not rows:
+        yield {qa_out: f"{head} — {st}", qa_gallery: [], qa_rows: []}
+        return
+    row = rows[0]
+    yield {qa_gallery: items, qa_rows: rows, qa_status: st, **_view_updates(row, q, t, conf),
+           qa_out: f"{head} — ⏳ đang trả lời trên ảnh {ENGINE.meta.stem.iat[row]}…"}
+    ans, md, extra = _answer_on(q, t, row, conf)
+    yield {qa_ans: ans or "", **extra,
+           qa_out: (f"{head}  \n**Máy đã làm:** tìm cảnh *{scene}* → dùng ảnh khớp nhất **{ENGINE.meta.stem.iat[row]}** "
+                    f"(ảnh đầu lưới).  \n**Kết quả:** {md}  \n**Bạn cần:** xem ảnh bên phải có đúng cảnh không; sai "
+                    f"thì bấm ảnh đúng trong lưới rồi bấm 🔁. ({time.time() - t0:.0f}s)")}
+
+
+def qa_auto_if(is_qa_task, question, conf):
+    """Sau 'Lấy câu hỏi': chỉ tự trả lời khi task là QA."""
+    if not is_qa_task:
+        yield {qa_out: gr.update()}
+        return
+    yield from qa_auto(question, conf)
+
+
+def qa_reanswer(question, sel, conf):
+    q = QA.nfc(question).strip()
+    if sel is None or not q:
+        yield {qa_out: "Chọn 1 ảnh và nhập câu hỏi trước."}
+        return
+    t, _ = QA.classify(q)
+    if t == "people_distinct":
+        t = "count"
+    yield {qa_out: f"⏳ đang trả lời lại trên ảnh {ENGINE.meta.stem.iat[sel]}…"}
+    ans, md, extra = _answer_on(q, t, sel, conf)
+    yield {qa_ans: ans or "", **extra, **{k: v for k, v in _view_updates(sel, q, t, conf).items() if k not in extra},
+           qa_out: f"**Loại câu:** {QA.LABEL[t]} — dùng ảnh **{ENGINE.meta.stem.iat[sel]}**. {md}"}
+
+
+def _show_img(show, boxed, sel):
+    """Ảnh hiển thị: bản có khung (qa_boxed) hoặc ảnh gốc khi tắt '🟥 Hiện khung đỏ'."""
+    if boxed is None or show or sel is None:
+        return boxed
+    return ENGINE.path(int(sel))
+
+def fetch_all(eval_id, cur_vi, cur_q):
+    """Lấy câu hỏi đang chiếu -> điền cả tab KIS lẫn tab QA; đoán loại task để chọn tab."""
+    if not eval_id:
+        return cur_vi, cur_q, "Chưa chọn evaluation", False, gr.update()
+    try:
+        text, t, why = DRES.task_text(eval_id)
+    except Exception as e:
+        return cur_vi, cur_q, f"⚠️ {e}", False, gr.update()
+    info = task_info(eval_id)
+    kind = " ".join(str((t or {}).get(k, "")) for k in ("taskType", "taskGroup", "name")).lower()
+    is_qa = "qa" in kind or "question" in kind
+    if not text:
+        return cur_vi, cur_q, info + f" — không lấy được câu hỏi ({why}), chép tay từ Viewer", is_qa, gr.update()
+    return text, text, info, is_qa, gr.Tabs(selected="qa" if is_qa else "kis")
+
+
+def submit_qa(eval_id, answer, allowed, override, log):
+    if not (answer or "").strip():
+        return log_line("⚠️ Nhập câu trả lời QA", log)
+    ans = FMT.qa_answer(answer, None)
+    return log_line(GUARD.submit(eval_id, ans, "qa", allowed=allowed, override=override)[1], log)
+
+
 # ---------------------------------------------------------------------- UI
 with gr.Blocks(title="DRES Search") as demo:
     rows_state = gr.State([])
     nb_state = gr.State([])
     sel_state = gr.State(None)
+    qa_rows = gr.State([])
+    qa_nb = gr.State([])
+    qa_sel = gr.State(None)
+    is_qa = gr.State(False)
     p_mode = gr.State("crops")
     p_items = gr.State([])
     p_mem = gr.State([])
     p_sel = gr.State(None)
 
-    with gr.Row():
+    # ---- thanh trên: kết nối + lấy câu hỏi + quyền nộp
+    with gr.Row(equal_height=True):
         eval_dd = gr.Dropdown(label="Evaluation", choices=[], scale=3)
-        with gr.Column(scale=1):
-            btn_refresh = gr.Button("🔄 Kết nối / làm mới")
-            btn_fetch = gr.Button("📥 Lấy câu hỏi + Tìm", variant="primary")
-        with gr.Column(scale=2):
-            task_md = gr.Markdown("…")
-            with gr.Row():
-                allow_sub = gr.Checkbox(label="🔓 Tôi là người nộp bài của team",
-                                        value=bool(CFG["submission"].get("allow_submit_default", False)))
-                override = gr.Checkbox(label="Bỏ qua cảnh báo (nộp lại bài lỗi mạng / đáp án dài)", value=False)
+        btn_refresh = gr.Button("🔄 Kết nối", scale=1)
+        btn_fetch = gr.Button("📥 Lấy câu hỏi + Tìm", variant="primary", scale=1)
+        allow_sub = gr.Checkbox(label="🔓 Tôi là người nộp bài của team", scale=1,
+                                value=bool(CFG["submission"].get("allow_submit_default", False)))
+    task_md = gr.Markdown("…")
 
-    with gr.Tabs():
-        with gr.Tab("🔎 Tìm ảnh"):
+    with gr.Tabs() as tabs:
+        # ============================================================ KIS
+        with gr.Tab("🔎 KIS — tìm ảnh", id="kis"):
             with gr.Row():
                 with gr.Column(scale=3):
-                    q_vi = gr.Textbox(label="Truy vấn (tiếng Việt)", lines=3)
-                    q_en = gr.Textbox(label="Câu tiếng Anh (tự dịch — sửa lại rồi bấm 'Tìm bằng câu EN')", lines=2)
-                    with gr.Accordion("Nâng cao", open=False):
-                        q_next = gr.Textbox(label="Sự kiện xảy ra SAU đó (tuỳ chọn, tiếng Việt)", lines=2)
-                        max_gap = gr.Number(label="Khoảng cách tối đa giữa 2 sự kiện (đơn vị frame index)", value=60)
+                    q_vi = gr.Textbox(label="Mô tả (tiếng Việt) — Enter để tìm", lines=2)
+                    q_en = gr.Textbox(label="Câu tiếng Anh (tự dịch — sửa rồi bấm 'Tìm bằng câu EN')", lines=1)
+                    with gr.Row():
+                        btn_search = gr.Button("🔎 Tìm", variant="primary")
+                        btn_search_en = gr.Button("🔎 Tìm bằng câu EN")
+                    with gr.Accordion("Nâng cao: sự kiện nối tiếp · lọc giờ · gom sự kiện · kiểm chứng VLM",
+                                      open=False):
+                        q_next = gr.Textbox(label="Sự kiện xảy ra SAU đó (tuỳ chọn, tiếng Việt)", lines=1)
                         with gr.Row():
-                            f_video = gr.Textbox(label="Chỉ tìm trong giờ/video (vd: 10,13)")
+                            max_gap = gr.Number(label="Cách nhau tối đa (frame)", value=60)
+                            f_video = gr.Textbox(label="Chỉ tìm trong giờ/video (vd: 11,13)")
                             f_batch = gr.Textbox(label="Chỉ tìm trong batch (vd: Batch3)")
-                        split = gr.Checkbox(label="Tách câu dài thành nhiều câu rồi gộp", value=True)
                         with gr.Row():
-                            dedup = gr.Checkbox(label="Gom ảnh cùng sự kiện (chỉ hiện ảnh tốt nhất mỗi sự kiện)",
+                            split = gr.Checkbox(label="Tách câu dài rồi gộp", value=True)
+                            dedup = gr.Checkbox(label="Gom ảnh cùng sự kiện",
                                                 value=bool(CFG.get("search", {}).get("dedup", True)))
-                            gap = gr.Number(label="Cửa sổ sự kiện (frame index ≈ giây)",
+                            gap = gr.Number(label="Cửa sổ sự kiện (frame ≈ giây)",
                                             value=int(CFG.get("search", {}).get("event_gap", 30)))
-                    topk = gr.Slider(12, 300, value=96, step=12, label="Số kết quả")
-                    with gr.Row():
-                        btn_search = gr.Button("🔎 Tìm (dịch lại)", variant="primary")
-                        btn_search_en = gr.Button("🔎 Tìm bằng câu EN hiện tại")
-                    with gr.Row():
-                        rr_n = gr.Slider(5, 60, value=20, step=5, label="Kiểm chứng top-N bằng VLM", scale=2)
-                        btn_rr = gr.Button("✅ Kiểm chứng bằng VLM", scale=1)
-                        rr_auto = gr.Checkbox(label="Tự kiểm chứng sau mỗi lần tìm", value=False, scale=1)
+                        topk = gr.Slider(12, 300, value=96, step=12, label="Số kết quả")
+                        with gr.Row():
+                            rr_n = gr.Slider(5, 60, value=20, step=5, label="Kiểm chứng top-N bằng VLM", scale=2)
+                            btn_rr = gr.Button("✅ Kiểm chứng", scale=1)
+                            rr_auto = gr.Checkbox(label="Tự kiểm chứng sau mỗi lần tìm", value=False, scale=1)
                     status = gr.Markdown()
                     gallery = gr.Gallery(label="Kết quả", columns=6, height=720, allow_preview=False)
                 with gr.Column(scale=2):
@@ -472,74 +934,131 @@ with gr.Blocks(title="DRES Search") as demo:
                     with gr.Row():
                         btn_sim = gr.Button("🧲 Tìm ảnh giống")
                         btn_kis = gr.Button("📤 Nộp KIS (ảnh này)", variant="stop")
-                    with gr.Accordion("🔢 Đếm người & vật thể trong ảnh đang chọn (YOLO, có khung bằng chứng)", open=False):
-                        with gr.Row():
-                            obj_only = gr.Textbox(label="Chỉ đếm (tuỳ chọn, tên tiếng Anh, vd: person, cup, chair)",
-                                                  scale=3)
-                            obj_conf = gr.Slider(0.2, 0.8, value=0.35, step=0.05, label="Ngưỡng tin cậy", scale=2)
-                        btn_obj = gr.Button("🔢 Đếm")
-                        obj_md = gr.Markdown()
-                    with gr.Accordion("🤖 Trợ lý QA (VLM gợi ý — tự kiểm tra trước khi nộp)", open=VLM is not None):
-                        vlm_q = gr.Textbox(label="Câu hỏi cho VLM", lines=2)
-                        with gr.Row():
-                            vlm_nb = gr.Checkbox(label="Kèm 2 frame trước + 2 frame sau", value=False)
-                            btn_vlm = gr.Button("🤖 Hỏi VLM về ảnh đang chọn")
-                        with gr.Row():
-                            vlm_out = gr.Textbox(label="Gợi ý của VLM", scale=3)
-                            btn_use = gr.Button("⬇️ Dùng làm đáp án", scale=1)
-                    with gr.Row():
-                        qa_ans = gr.Textbox(label="Câu trả lời QA", scale=3)
-                        btn_qa = gr.Button("📤 Nộp QA", variant="stop", scale=1)
-                    nb_gallery = gr.Gallery(label="Các frame lân cận cùng video", columns=5, height=330,
-                                            allow_preview=False)
-                    log = gr.Textbox(label="Nhật ký nộp bài", lines=8)
+                    kis_res = gr.Markdown()
+                    nb_gallery = gr.Gallery(label="Frame lân cận cùng video (click để chọn)", columns=5,
+                                            height=330, allow_preview=False)
 
-        with gr.Tab("👥 Người (đếm / tìm theo người)"):
-            if PEOPLE is None:
-                gr.Markdown("Chưa có chỉ mục người. Chạy `python build_people.py` (Colab: cell 4b) rồi khởi động lại app.")
+        # ============================================================= QA
+        with gr.Tab("❓ QA — hỏi đáp", id="qa"):
+            with gr.Row(equal_height=True):
+                qa_q = gr.Textbox(label="Câu hỏi (Enter = Trả lời)", lines=1, max_lines=3, scale=5)
+                btn_auto = gr.Button("✨ Trả lời", variant="primary", scale=1)
+            qa_out = gr.Markdown("Gõ câu hỏi rồi bấm **✨ Trả lời** — máy tự tìm cảnh, tự đếm / hỏi VLM, điền "
+                                 "gợi ý vào ô đáp án. Bạn chỉ cần nhìn ảnh bằng chứng, sửa đáp án nếu sai, rồi nộp.")
+            with gr.Row(equal_height=True):
+                qa_ans = gr.Textbox(label="Đáp án sẽ nộp (≤ 5 từ — sửa được)", scale=4)
+                btn_qa = gr.Button("📤 Nộp QA", variant="stop", scale=1)
+            qa_prev = gr.Markdown()
+            qa_res = gr.Markdown()
             with gr.Row():
                 with gr.Column(scale=3):
-                    with gr.Row():
-                        p_q = gr.Textbox(label="Tìm 1 người theo mô tả (vd: đàn ông mặc áo sơ mi caro đỏ)", scale=4)
-                        btn_ps = gr.Button("🔎 Tìm người", scale=1)
-                    with gr.Accordion("Đếm số người khác nhau trong toàn bộ dữ liệu", open=True):
-                        with gr.Row():
-                            p_attr = gr.Textbox(label="Chỉ đếm người có thuộc tính (tuỳ chọn — để trống = mọi người)",
-                                                placeholder="vd: đeo camera trên đầu · đeo kính · mặc tạp dề · đội mũ",
-                                                scale=3)
-                            p_only = gr.Checkbox(label="Bỏ nhóm không có thuộc tính", value=True, scale=1)
-                        p_thr = gr.Slider(0.0, 3.0, value=1.0, step=0.1,
-                                          label="Mức 'thấy rõ thuộc tính' (z) — cao = khắt khe hơn")
-                        with gr.Row():
-                            p_auto = gr.Checkbox(label="Tự chọn ngưỡng gom (khuyên dùng)", value=True)
-                            p_dist = gr.Slider(0.01, 0.5, value=0.1, step=0.005,
-                                               label="Ngưỡng gom thủ công (nhỏ = tách kỹ, lớn = gộp nhiều)")
-                            p_min = gr.Slider(1, 50, value=20, step=1, label="Bỏ nhóm ít hơn N ảnh")
-                        with gr.Row():
-                            btn_pc = gr.Button("👥 Gom nhóm", variant="primary")
-                            btn_pm = gr.Button("🖼️ Khung hình có nhiều người (khớp thuộc tính) nhất")
-                    p_status = gr.Markdown()
-                    with gr.Accordion("📝 Bảng đếm người — click 1 dòng để xem nhóm, gõ nhãn vào cột 'Người'",
-                                      open=True):
-                        gr.Markdown("Gõ **cùng 1 chữ** cho các nhóm là **cùng 1 người** (A, B, C…). "
-                                    "Gõ **x** nếu nhóm lẫn lộn / không thuộc diện cần đếm. App tự đếm số chữ khác nhau.")
-                        p_table = gr.Dataframe(headers=["Nhóm", "Số ảnh", "% có thuộc tính", "Người"],
-                                               datatype=["str", "number", "str", "str"], interactive=True,
-                                               max_height=420)
-                        p_count_md = gr.Markdown()
-                    p_gallery = gr.Gallery(label="Người / nhóm / khung hình", columns=8, height=560,
-                                           allow_preview=False, object_fit="contain")
+                    qa_status = gr.Markdown()
+                    qa_gallery = gr.Gallery(label="Cảnh máy tìm được — ảnh đầu là ảnh máy dùng để trả lời. Sai cảnh? "
+                                                  "Bấm ảnh đúng rồi bấm 🔁", columns=6, height=520,
+                                            allow_preview=False)
                 with gr.Column(scale=2):
-                    p_big = gr.Image(label="Ảnh gốc (người đang chọn được khoanh đỏ)", type="filepath",
-                                     height=360)
-                    p_info = gr.Markdown()
-                    with gr.Row():
-                        btn_psim = gr.Button("🧲 Người giống người này")
-                        btn_pkis = gr.Button("📤 Nộp KIS (ảnh này)", variant="stop")
-                    p_log = gr.Markdown()
-                    p_members = gr.Gallery(label="Mọi ảnh của nhóm — giống đa số nhất ở đầu, ảnh gom nhầm ở cuối · click để xem ảnh gốc",
-                                           columns=6, height=520, allow_preview=False, object_fit="contain")
+                    qa_show = gr.Checkbox(label="🟥 Hiện khung đỏ trên ảnh", value=True)
+                    qa_big = gr.Image(label="Ảnh đang dùng (khung = vật máy đếm được)", type="filepath", height=340)
+                    qa_boxed = gr.State(None)
+                    qa_info = gr.Markdown()
+                    btn_re = gr.Button("🔁 Trả lời lại với ảnh đang chọn")
+                    qa_nb_gallery = gr.Gallery(label="Khung lân cận (bấm để chọn)", columns=5, height=260,
+                                               allow_preview=False)
+            with gr.Accordion("👥 Đếm người khác nhau — sửa kết quả (bấm các ảnh CÙNG 1 người rồi bấm 🔗)",
+                              open=False) as qa_dacc:
+                qa_dmd = gr.Markdown()
+                with gr.Row():
+                    btn_dmerge = gr.Button("🔗 Cùng 1 người (gộp ảnh đã chọn)")
+                    btn_drem = gr.Button("🗑️ Bỏ ảnh đã chọn")
+                    btn_dreset = gr.Button("↩️ Làm lại")
+                qa_dgal = gr.Gallery(label="Mỗi ảnh = 1 người theo máy · bấm để chọn (☑) và xem ảnh gốc bên phải",
+                                     columns=8, height=360, allow_preview=False, object_fit="contain")
+                with gr.Row(equal_height=True):
+                    qa_dattr = gr.Textbox(label="Thuộc tính (tự tách từ câu hỏi — để trống = mọi người)", scale=3)
+                    qa_dmin = gr.Slider(1, 50, value=20, step=1, label="Bỏ nhóm ít hơn N ảnh", scale=2)
+                    btn_dist = gr.Button("👥 Đếm lại", scale=1)
+                qa_dst = gr.State({})
+            with gr.Accordion("🔧 Công cụ thủ công (khi máy trả lời sai)", open=False):
+                qa_type = gr.Markdown()
+                with gr.Row(equal_height=True):
+                    qa_scene = gr.Textbox(label="Mô tả cảnh để tìm", scale=4)
+                    btn_qs = gr.Button("🔎 Tìm cảnh", scale=1)
+                with gr.Row(equal_height=True):
+                    qa_cls = gr.Dropdown(QA_CLASSES, value="person", allow_custom_value=True, scale=2,
+                                         label="Đếm gì (YOLO, tên lớp COCO tiếng Anh)")
+                    qa_conf = gr.Slider(0.3, 0.8, value=0.4, step=0.05, label="Ngưỡng tin cậy", scale=2)
+                    qa_scope = gr.Radio(["Toàn bộ dữ liệu", "Trong kết quả tìm cảnh", "Trong giờ đã lọc"],
+                                        value="Toàn bộ dữ liệu", label="Phạm vi xếp hạng 📈", scale=3)
+                with gr.Row(equal_height=True):
+                    qa_hours = gr.Textbox(label="Lọc giờ/video (vd: 19)", scale=2)
+                    qa_dedup = gr.Checkbox(label="Mỗi sự kiện 1 ảnh", value=True, scale=1)
+                    btn_crowd = gr.Button("📈 Ảnh có nhiều … nhất", scale=2)
+                with gr.Row(equal_height=True):
+                    qa_vlm_mode = gr.Radio(["1 ảnh", "3 khung liên tiếp", "5 khung liên tiếp"], value="1 ảnh",
+                                           label="Hỏi VLM với", scale=3)
+                    btn_qask = gr.Button("🤖 Hỏi VLM", scale=1)
+                    btn_qpeople = gr.Button("👥 Hỏi VLM từng người (câu 'đang cầm gì')", scale=2)
+                qa_vlm = gr.Textbox(label="Gợi ý của VLM", lines=1)
+                qa_pmd = gr.Markdown()
+                qa_pgal = gr.Gallery(label="Từng người · câu trả lời của VLM", columns=6, height=240,
+                                     allow_preview=True, object_fit="contain")
+                with gr.Row():
+                    btn_use_cnt = gr.Button("⬇️ Dùng số đếm")
+                    btn_use_vlm = gr.Button("⬇️ Dùng gợi ý VLM")
+                qa_cnt = gr.State("")
+                qa_pids = gr.State("")
+            with gr.Accordion("🧰 Nâng cao: tìm 1 người · người giống · gom nhóm thủ công", open=False):
+                if PEOPLE is None:
+                    gr.Markdown("Chưa có chỉ mục người. Chạy `python build_people.py` (Colab: cell 4b, bản đầy đủ — KHÔNG có `--skip-embed`) rồi khởi động lại app.")
+                with gr.Row():
+                    with gr.Column(scale=3):
+                        with gr.Row():
+                            p_q = gr.Textbox(label="Tìm 1 người theo mô tả (vd: đàn ông mặc áo sơ mi caro đỏ)", scale=4)
+                            btn_ps = gr.Button("🔎 Tìm người", scale=1)
+                        with gr.Accordion("Đếm số người khác nhau trong toàn bộ dữ liệu", open=True):
+                            with gr.Row():
+                                p_attr = gr.Textbox(label="Chỉ đếm người có thuộc tính (tuỳ chọn — để trống = mọi người)",
+                                                    placeholder="vd: đeo camera trên đầu · đeo kính · mặc tạp dề · đội mũ",
+                                                    scale=3)
+                                p_only = gr.Checkbox(label="Bỏ nhóm không có thuộc tính", value=True, scale=1)
+                            p_thr = gr.Slider(0.0, 3.0, value=1.0, step=0.1,
+                                              label="Mức 'thấy rõ thuộc tính' (z) — cao = khắt khe hơn")
+                            with gr.Row():
+                                p_auto = gr.Checkbox(label="Tự chọn ngưỡng gom (khuyên dùng)", value=True)
+                                p_dist = gr.Slider(0.01, 0.5, value=0.1, step=0.005,
+                                                   label="Ngưỡng gom thủ công (nhỏ = tách kỹ, lớn = gộp nhiều)")
+                                p_min = gr.Slider(1, 50, value=20, step=1, label="Bỏ nhóm ít hơn N ảnh")
+                            with gr.Row():
+                                btn_pc = gr.Button("👥 Gom nhóm", variant="primary")
+                                btn_pm = gr.Button("🖼️ Khung hình có nhiều người (khớp thuộc tính) nhất")
+                        p_status = gr.Markdown()
+                        with gr.Accordion("📝 Bảng đếm người — click 1 dòng để xem nhóm, gõ nhãn vào cột 'Người'",
+                                          open=True):
+                            gr.Markdown("Gõ **cùng 1 chữ** cho các nhóm là **cùng 1 người** (A, B, C…). "
+                                        "Gõ **x** nếu nhóm lẫn lộn / không thuộc diện cần đếm. App tự đếm số chữ khác nhau.")
+                            p_table = gr.Dataframe(headers=["Nhóm", "Số ảnh", "% có thuộc tính", "Người"],
+                                                   datatype=["str", "number", "str", "str"], interactive=True,
+                                                   max_height=420)
+                            p_count_md = gr.Markdown()
+                        p_gallery = gr.Gallery(label="Người / nhóm / khung hình", columns=8, height=560,
+                                               allow_preview=False, object_fit="contain")
+                    with gr.Column(scale=2):
+                        p_big = gr.Image(label="Ảnh gốc (người đang chọn được khoanh đỏ)", type="filepath",
+                                         height=360)
+                        p_info = gr.Markdown()
+                        with gr.Row():
+                            btn_psim = gr.Button("🧲 Người giống người này")
+                            btn_pkis = gr.Button("📤 Nộp KIS (ảnh này)", variant="stop")
+                        p_log = gr.Markdown()
+                        p_members = gr.Gallery(label="Mọi ảnh của nhóm — giống đa số nhất ở đầu, ảnh gom nhầm ở cuối · click để xem ảnh gốc",
+                                               columns=6, height=520, allow_preview=False, object_fit="contain")
 
+    with gr.Accordion("📜 Nhật ký nộp bài · tuỳ chọn nộp", open=False):
+        override = gr.Checkbox(label="Bỏ qua cảnh báo cho lần nộp kế tiếp (nộp lại sau lỗi mạng / đáp án dài)",
+                               value=False)
+        log = gr.Textbox(label="Nhật ký nộp bài", lines=8)
+
+    first_line = lambda l: (l or "").split("\n")[0]  # noqa: E731
     sel_outputs = [sel_state, big, info, nb_gallery, nb_state]
     search_inputs = [q_vi, q_en, q_next, max_gap, f_video, f_batch, topk, split, dedup, gap]
     search_outputs = [q_en, gallery, rows_state, status]
@@ -552,21 +1071,51 @@ with gr.Blocks(title="DRES Search") as demo:
     btn_search_en.click(lambda *a: do_search(*a, False), search_inputs, search_outputs).then(
         maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
     btn_rr.click(do_rerank, rr_inputs, rr_outputs)
-    btn_obj.click(count_objects, [sel_state, obj_only, obj_conf], [big, obj_md])
     gallery.select(on_select, [rows_state], sel_outputs)
     nb_gallery.select(on_select, [nb_state], sel_outputs)
     btn_sim.click(do_similar, [sel_state, f_video, f_batch, topk, dedup, gap], [gallery, rows_state, status])
     btn_kis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log], [log]).then(
-        lambda: False, None, [override])
-    btn_qa.click(submit_qa, [eval_dd, qa_ans, sel_state, allow_sub, override, log], [log]).then(
-        lambda: False, None, [override])
-    btn_vlm.click(ask_vlm, [vlm_q, sel_state, vlm_nb], [vlm_out])
-    btn_use.click(lambda s: s, [vlm_out], [qa_ans])
+        lambda l: (False, first_line(l)), [log], [override, kis_res])
     btn_refresh.click(refresh_evals, None, [eval_dd, task_md]).then(task_info, [eval_dd], [task_md])
     eval_dd.change(task_info, [eval_dd], [task_md])
-    btn_fetch.click(fetch_question, [eval_dd, q_vi, vlm_q], [q_vi, vlm_q, task_md]).then(
-        lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+
+    # ---- QA
+    qa_sel_out = [qa_sel, qa_boxed, qa_info, qa_nb_gallery, qa_nb, qa_cnt]
+    BOX = (_show_img, [qa_show, qa_boxed, qa_sel], [qa_big])
+    qa_show.change(*BOX)
+    qa_search_in = [qa_scene, qa_hours, qa_cls, qa_conf, qa_dedup, gap]
+    AUTO_OUT = [qa_out, qa_ans, qa_gallery, qa_rows, qa_status, qa_sel, qa_boxed, qa_info, qa_nb_gallery, qa_nb,
+                qa_cnt, qa_dacc, qa_dgal, qa_dmd, qa_dst, qa_scene, qa_type, qa_dattr, qa_pgal, qa_cls]
+    btn_auto.click(qa_auto, [qa_q, qa_conf], AUTO_OUT).then(*BOX)
+    qa_q.submit(qa_auto, [qa_q, qa_conf], AUTO_OUT).then(*BOX)
+    btn_re.click(qa_reanswer, [qa_q, qa_sel, qa_conf], AUTO_OUT).then(*BOX)
+    d_out = [qa_dgal, qa_dmd, qa_ans, qa_dst]
+    btn_dist.click(qa_distinct, [qa_q, qa_dattr, qa_dmin], d_out)
+    qa_dgal.select(qa_dpick, [qa_dst], d_out + [qa_boxed, qa_info, qa_sel]).then(*BOX)
+    btn_dmerge.click(qa_dmerge, [qa_dst], d_out)
+    btn_drem.click(qa_dremove, [qa_dst], d_out)
+    btn_dreset.click(qa_dreset, [qa_dst], d_out)
+    btn_qs.click(qa_search, qa_search_in, [qa_gallery, qa_rows, qa_status])
+    qa_scene.submit(qa_search, qa_search_in, [qa_gallery, qa_rows, qa_status])
+    btn_crowd.click(qa_crowded, [qa_cls, qa_conf, qa_scope, qa_hours, qa_rows, qa_dedup, gap],
+                    [qa_gallery, qa_rows, qa_status])
+    qa_gallery.select(qa_select, [qa_rows, qa_cls, qa_conf], qa_sel_out).then(*BOX)
+    qa_nb_gallery.select(qa_select, [qa_nb, qa_cls, qa_conf], qa_sel_out).then(*BOX)
+    qa_cls.input(lambda r, c, f: qa_view(r, c, f) if r is not None else [gr.update()] * 6,
+                  [qa_sel, qa_cls, qa_conf], qa_sel_out).then(*BOX)
+    btn_qask.click(qa_ask, [qa_q, qa_sel, qa_vlm_mode], [qa_vlm])
+    btn_qpeople.click(qa_people, [qa_q, qa_sel, qa_conf, qa_pids], [qa_boxed, qa_pgal, qa_vlm, qa_pmd]).then(*BOX)
+    btn_use_cnt.click(lambda c: c, [qa_cnt], [qa_ans])
+    btn_use_vlm.click(lambda s: s, [qa_vlm], [qa_ans])
+    qa_ans.change(qa_preview, [qa_ans], [qa_prev])
+    btn_qa.click(submit_qa, [eval_dd, qa_ans, allow_sub, override, log], [log]).then(
+        lambda l: (False, first_line(l)), [log], [override, qa_res])
+
+    # ---- lấy câu hỏi: điền cả 2 tab, tự chuyển tab theo loại task, chỉ chạy tìm kiếm của tab đó
+    btn_fetch.click(fetch_all, [eval_dd, q_vi, qa_q], [q_vi, qa_q, task_md, is_qa, tabs]).then(
+        lambda f, *a: do_search(*a, True) if not f else (gr.update(),) * 4, [is_qa] + search_inputs,
+        search_outputs).then(
+        qa_auto_if, [is_qa, qa_q, qa_conf], AUTO_OUT).then(*BOX)
 
     p_list_out = [p_gallery, p_mode, p_items, p_status]
     p_sel_out = [p_sel, p_big, p_info] + sel_outputs
@@ -581,7 +1130,7 @@ with gr.Blocks(title="DRES Search") as demo:
     p_gallery.select(p_gallery_select, [p_mode, p_items, p_attr], [p_members, p_mem] + p_sel_out)
     p_members.select(p_member_select, [p_mem], p_sel_out)
     btn_pkis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log], [log]).then(
-        lambda l: (l or "").split("\n")[0], [log], [p_log])
+        lambda l: (False, first_line(l)), [log], [override, p_log])
 
 if __name__ == "__main__":
     threading.Thread(target=_pregen_thumbs, daemon=True).start()
