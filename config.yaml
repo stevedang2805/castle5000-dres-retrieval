@@ -31,6 +31,7 @@ search:
   query_mode: avg           # avg = trung bình embedding các câu | multi = chấm từng câu rồi gộp z-score
   dedup: true               # gom ảnh cùng sự kiện: mỗi sự kiện chỉ hiện ảnh điểm cao nhất (KIS: ảnh nào trong sự kiện cũng đúng)
   event_gap: 30             # cửa sổ sự kiện, đơn vị frame index (≈ giây trong giờ)
+  person_weight: 0          # >0: cộng điểm "người khớp mô tả nhất trong ảnh" (tab Người) — đo bằng benchmark trước khi bật
 
 translate: true             # tự dịch Việt -> Anh
 translate_backend: auto     # auto = Google (timeout 4s) rồi model offline opus-mt-vi-en | google | offline

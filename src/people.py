@@ -87,6 +87,18 @@ class PeopleIndex:
         q = m["enc"].encode_text(texts).mean(0)
         return q / (np.linalg.norm(q) + 1e-8)
 
+    def frame_scores(self, vi: str, en: str, n_frames: int) -> np.ndarray:
+        """Điểm 'người khớp mô tả nhất' cho từng ẢNH: max cosine giữa câu và vector toàn thân của mọi người
+        trong ảnh đó. Ảnh không có người nhận điểm thấp nhất (không có bằng chứng).
+        Dùng để cộng vào điểm cả khung khi đề tả 1 người (camera cố định: thứ phân biệt các ảnh là người)."""
+        q = self._text_vec(vi, en)
+        s = (self.X @ q).astype(np.float32)
+        out = np.full(n_frames, -np.inf, np.float32)
+        if len(s):
+            np.maximum.at(out, self.p.row.to_numpy(), s)
+        out[~np.isfinite(out)] = float(s.min()) if len(s) else 0.0
+        return out
+
     def text_search(self, vi: str, en: str, k: int = 60):
         s = self.X @ self._text_vec(vi, en)
         idx = np.argsort(-s)[:k]
