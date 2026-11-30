@@ -230,11 +230,14 @@ class PeopleIndex:
         Trả về (nhóm sắp theo số ảnh giảm dần, ngưỡng đã dùng, tỉ lệ xung đột sau cùng)."""
         from scipy.cluster.hierarchy import fcluster, linkage
 
-        ids = np.arange(len(self.p))
+        # Người nhỏ (< 60 px, thường ngồi ở phòng khách phía sau) vẫn được ĐẾM, nhưng ảnh cắt quá nhỏ để so ngoại hình
+        # -> không đưa vào gom nhóm (giữ đúng hành vi cũ khi build_people.py còn lọc --min-height 60).
+        h = (self.p.y2 - self.p.y1).to_numpy()
+        ids = np.flatnonzero(h >= 60) if (h >= 60).any() else np.arange(len(self.p))
         conf = self.p.conf.to_numpy()
         if len(ids) > max_crops:  # giữ các khung người rõ nhất
             area = ((self.p.x2 - self.p.x1) * (self.p.y2 - self.p.y1)).to_numpy()
-            ids = np.sort(np.argsort(-(conf * np.sqrt(area)))[:max_crops])
+            ids = np.sort(ids[np.argsort(-(conf[ids] * np.sqrt(area[ids])))[:max_crops]])
         F = self.features(feature)[ids]
         key = (len(ids), int(ids.sum()), feature, use_tracklets)
         if key not in self._link_cache:

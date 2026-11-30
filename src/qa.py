@@ -229,13 +229,13 @@ def strict_ok(pred: str, accept: list[str], qtype: str = "", max_words: int = 5)
 
 
 # ------------------------------------------------------------------- đếm (YOLO)
-def person_boxes(det: pd.DataFrame, row: int, conf: float = 0.4) -> list[tuple[float, float, float, float]]:
+def person_boxes(det: pd.DataFrame, row: int, conf: float = 0.3) -> list[tuple[float, float, float, float]]:
     """Khung người của 1 ảnh, ĐÚNG thứ tự đánh số trên ảnh có khung (ObjectIndex.annotate với lớp person)."""
     g = det[(det.row == row) & (det.conf >= conf) & (det.name == "person")]
     return [(r.x1, r.y1, r.x2, r.y2) for r in g.itertuples()]
 
 
-def count_in_row(det: pd.DataFrame, row: int, name: str = "person", conf: float = 0.4) -> int:
+def count_in_row(det: pd.DataFrame, row: int, name: str = "person", conf: float = 0.3) -> int:
     g = det[(det.row == row) & (det.conf >= conf)]
     return int((g.name == name).sum())
 
