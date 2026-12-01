@@ -93,6 +93,18 @@ class PeopleIndex:
         q = m["enc"].encode_text(texts).mean(0)
         return q / (np.linalg.norm(q) + 1e-8)
 
+    def frame_scores(self, vi: str, en: str, n_frames: int) -> np.ndarray:
+        """Điểm 'người khớp mô tả nhất' cho từng ẢNH: max cosine giữa câu và vector toàn thân của mọi người
+        trong ảnh đó. Ảnh không có người nhận điểm thấp nhất (không có bằng chứng).
+        Dùng để cộng vào điểm cả khung khi đề tả 1 người (camera cố định: thứ phân biệt các ảnh là người)."""
+        q = self._text_vec(vi, en)
+        s = (self.X @ q).astype(np.float32)
+        out = np.full(n_frames, -np.inf, np.float32)
+        if len(s):
+            np.maximum.at(out, self.p.row.to_numpy(), s)
+        out[~np.isfinite(out)] = float(s.min()) if len(s) else 0.0
+        return out
+
     def text_search(self, vi: str, en: str, k: int = 60):
         s = self.X @ self._text_vec(vi, en)
         idx = np.argsort(-s)[:k]
@@ -218,11 +230,14 @@ class PeopleIndex:
         Trả về (nhóm sắp theo số ảnh giảm dần, ngưỡng đã dùng, tỉ lệ xung đột sau cùng)."""
         from scipy.cluster.hierarchy import fcluster, linkage
 
-        ids = np.arange(len(self.p))
+        # Người nhỏ (< 60 px, thường ngồi ở phòng khách phía sau) vẫn được ĐẾM, nhưng ảnh cắt quá nhỏ để so ngoại hình
+        # -> không đưa vào gom nhóm (giữ đúng hành vi cũ khi build_people.py còn lọc --min-height 60).
+        h = (self.p.y2 - self.p.y1).to_numpy()
+        ids = np.flatnonzero(h >= 60) if (h >= 60).any() else np.arange(len(self.p))
         conf = self.p.conf.to_numpy()
         if len(ids) > max_crops:  # giữ các khung người rõ nhất
             area = ((self.p.x2 - self.p.x1) * (self.p.y2 - self.p.y1)).to_numpy()
-            ids = np.sort(np.argsort(-(conf * np.sqrt(area)))[:max_crops])
+            ids = np.sort(ids[np.argsort(-(conf[ids] * np.sqrt(area[ids])))[:max_crops]])
         F = self.features(feature)[ids]
         key = (len(ids), int(ids.sum()), feature, use_tracklets)
         if key not in self._link_cache:
