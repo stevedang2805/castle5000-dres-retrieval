@@ -1,4 +1,5 @@
-"""Benchmark cho task QA trên bộ câu hỏi có đáp án kiểm bằng mắt (mặc định bench/qa_batch3.jsonl).
+"""Benchmark cho task QA trên bộ câu hỏi có đáp án kiểm bằng mắt (mặc định bench/qa_all.jsonl: 25 câu Batch3
++ 11 câu Batch1/2; mỗi câu chỉ tìm trong batch ghi ở trường `batch`, thiếu thì Batch3).
 
     python bench/qa_bench.py --config config.colab.yaml            # phần A + B (không cần VLM)
     python bench/qa_bench.py --config config.colab.yaml --vlm      # thêm phần C (Qwen-VL, cần GPU)
@@ -9,7 +10,7 @@ A. TÌM BẰNG CHỨNG: ảnh đáp án (± gap frame) đứng thứ mấy khi t
 B. ĐẾM NGƯỜI (YOLO, không cần GPU): đếm trên ảnh bằng chứng ở nhiều ngưỡng conf; biến thể "max khung lân cận".
 C. VLM (tuỳ chọn): hỏi Qwen-VL với (i) ảnh bằng chứng đúng (trần trên), (ii) top-1, (iii) top-3 ảnh tìm được
    từ mô tả tự tách; chấm 'đúng' (khớp đáp án chấp nhận) và 'nộp được' (đúng + ≤5 từ, nộp nguyên văn).
-Giới hạn: 25 câu do Claude tự đặt & tự kiểm bằng mắt trên Batch3 — KHÔNG phải câu hỏi của ban tổ chức.
+Giới hạn: 36 câu do Claude tự đặt & tự kiểm bằng mắt — KHÔNG phải câu hỏi của ban tổ chức.
 """
 from __future__ import annotations
 
@@ -57,7 +58,7 @@ def retrieve(eng, vi, use_translate, mask, gap, k=100, en=""):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=None)
-    ap.add_argument("--bench", default="bench/qa_batch3.jsonl")
+    ap.add_argument("--bench", default="bench/qa_all.jsonl")
     ap.add_argument("--gap", type=int, default=30)
     ap.add_argument("--vlm", action="store_true", help="chạy phần C (cần GPU + Qwen-VL)")
     ap.add_argument("--out", default=None)
@@ -73,7 +74,14 @@ def main():
         miss = [e for e in it["evidence"] if e not in stems]
         if miss:
             raise SystemExit(f"{it['id']}: ảnh bằng chứng {miss} không có trong index")
-    mask = eng.mask("", "Batch3") if "batch" in eng.meta.columns else None
+    has_batch = "batch" in eng.meta.columns
+    masks = {}
+
+    def mask_of(it):  # mỗi câu chỉ tìm trong batch của nó (thiếu trường batch = Batch3 như bộ cũ)
+        b = it.get("batch", "Batch3")
+        if has_batch and b not in masks:
+            masks[b] = eng.mask("", b)
+        return masks.get(b)
     use_tr = bool(cfg.get("translate"))
     if use_tr and tr.translate("người đàn ông mở tủ lạnh")[1] == "lỗi":
         print("[!] Dịch VI->EN đang lỗi -> chỉ dùng câu tiếng Việt (model chỉ-EN sẽ kém). Biến thể 'EN viết tay' "
@@ -97,7 +105,7 @@ def main():
             t0 = time.time()
             q = fn(it)
             vi, en = q if isinstance(q, tuple) else (q, "")
-            ev = retrieve(eng, vi, use_tr, mask, args.gap, en=en)
+            ev = retrieve(eng, vi, use_tr, mask_of(it), args.gap, en=en)
             lat.append(time.time() - t0)
             ret_cache[(name, it["id"])] = ev
             ranks.append(next((i + 1 for i, r in enumerate(ev) if near(eng, r, it["evidence"], args.gap)), None))
@@ -162,7 +170,7 @@ def main():
                 t0 = time.time()
                 try:
                     if isinstance(rws, tuple):
-                        boxes = qa.person_boxes(pdet, rws[1], 0.4)
+                        boxes = qa.person_boxes(pdet, rws[1], 0.3)
                         per = vlm.ask_people(it["question"], eng.path(rws[1]), boxes) if boxes else []
                         ans = qa.aggregate(per)[0]
                     else:

@@ -12,7 +12,8 @@
 - **SigLIP2 SO400M** (đa ngôn ngữ, nhận thẳng câu tiếng Việt) + **CLIP DFN-5B ViT-H/14** (tiếng Anh, sau khi dịch).
   Điểm 2 model được chuẩn hoá z-score rồi cộng có trọng số.
 - Câu truy vấn dài được tách câu, mã hoá từng câu + cả câu rồi lấy trung bình (CLIP chỉ đọc ~64–77 token).
-- Truy vấn 2 sự kiện: "A rồi sau đó B" trong cùng video.
+- Truy vấn chuỗi k sự kiện theo thứ tự thời gian ("A rồi B rồi C") trong cùng giờ/video: thuật toán **ATLAS**
+  (quy hoạch động, phạt khoảng cách 2 phía) port từ hệ thống AIC26 — `src/chain.py`.
 - Index lưu theo từng phần → thêm Batch1/Batch2 sau chỉ cần chạy lại, không mã hoá lại ảnh cũ.
 
 ## 0. Cài đặt (Windows, Python 3.10–3.12)
@@ -82,6 +83,8 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
    cách nhau ≤ 30 frame chỉ hiện ảnh điểm cao nhất, `(+n)` = số ảnh được gộp (luật KIS: ảnh nào trong sự kiện cũng đúng).
 2. *Nâng cao*: sự kiện xảy ra SAU đó, lọc giờ/batch, tắt gom sự kiện, số kết quả, **✅ Kiểm chứng bằng VLM** top-N.
 3. Click ảnh → ảnh lớn + frame lân cận. **🧲 Tìm ảnh giống** · **📤 Nộp KIS (ảnh này)**.
+4. **🕒 Duyệt theo giờ** (khi tìm bằng chữ không ra): chọn giờ → xem cả giờ theo thứ tự thời gian, mỗi ~30 frame 1 ảnh,
+   mặc định bỏ ảnh không có người (cần cell 4b). Không phụ thuộc model — chắc chắn dùng được.
 
 ### Tab ❓ QA — hỏi đáp
 1. Gõ câu hỏi (hoặc **📥 Lấy câu hỏi**) → **✨ Trả lời** (Enter). Máy tự nhận loại câu và làm:
@@ -98,6 +101,9 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
 Chỉ máy người nộp tick 🔓. App chặn: task không RUNNING, nộp nhầm loại, task đã CORRECT, nộp trùng (sổ ghi
 `submissions.jsonl` trên Drive, còn sau khi khởi động lại), bấm 2 lần, đáp án QA > 5 từ, và **nộp lại bài bị lỗi
 mạng** (server có thể đã nhận — xem Viewer rồi mới tick *Bỏ qua cảnh báo*). 202 ⏳ = đang chờ trọng tài, CHƯA phải đúng.
+**QA cùng nghĩa** (`src/qa_match.py`): trọng tài chấm theo nghĩa, nên `3` / `ba` / `3 người` / `three`,
+`đỏ` / `red`, `có` / `yes` bị coi là 1 đáp án. Bài cùng nghĩa đã bị chấm WRONG → **chặn cứng**; đang chờ chấm
+→ chặn, chỉ nộp được khi tick *Bỏ qua cảnh báo*. Không bỏ dấu khi so (`bà` ≠ `ba`), `xanh` một mình không quy đổi.
 
 ## 4b. Benchmark & khám phá dữ liệu (chọn cấu hình bằng số đo, không đoán)
 
@@ -106,10 +112,12 @@ mạng** (server có thể đã nhận — xem Viewer rồi mới tick *Bỏ qua
   số sự kiện, và bảng "loại câu QA → công cụ nên dùng".
 - `python benchmark.py` (cell 7): 12 câu KIS có đáp án trong `bench/kis_batch3.jsonl`, so từng yếu tố (model, trọng số,
   zsum/rrf, VI/EN, tách câu, gom sự kiện).
-- `python bench/qa_bench.py [--vlm]` (cell 7b): 25 câu QA có đáp án kiểm bằng mắt trong `bench/qa_batch3.jsonl` — đo
+- `python bench/qa_bench.py [--vlm]` (cell 7b): 36 câu QA có đáp án kiểm bằng mắt trong `bench/qa_all.jsonl` (cả 3 batch) — đo
   (A) tìm đúng ảnh bằng chứng (mô tả viết tay / tự tách từ câu hỏi / nguyên câu hỏi), (B) YOLO đếm người đúng bao
   nhiêu, (C) VLM trả lời đúng bao nhiêu khi có ảnh đúng vs ảnh tự tìm, và hỏi cả khung vs hỏi từng người (câu 'đang cầm gì'). Giới hạn: `bench/README.md`.
 - `bench/people_proxy.py`: đo gộp nhầm / tách nhầm của gom người mà không cần nhãn.
+- `python bench/count_bench.py`: YOLO đếm người so với 22 ảnh đếm bằng mắt (`bench/count_gt.jsonl`). Ngưỡng hiện tại
+  (conf 0.3, không bỏ người nhỏ) đúng 20/22; ngưỡng cũ (0.4, bỏ người < 60 px) 16/22 — cell 4b tự phát hiện lại 1 lần.
 
 ### Không chạy cell 4b có được không?
 Được. Khi chưa có `index/people/`, app tự chạy YOLO **chỉ trên ảnh bạn bấm vào** (+ ±3 khung lân cận; lần đầu tải
@@ -141,7 +149,13 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
 - Viết lại câu tiếng Anh ngắn, toàn chi tiết nhìn thấy được: *"man opening the fridge, light sweater with black bottom; another man in a blue sweater"*.
 - Bỏ tên riêng ("Thầy Linh") — model không biết ai là ai; thay bằng mô tả trang phục/vị trí.
 - Tách thành nhiều ý, tìm từng ý, rồi dùng *Tìm ảnh giống* + frame lân cận để chốt.
-- Sự kiện có thứ tự ("… sau đó …") → dùng ô *Sự kiện xảy ra SAU đó* trong *Nâng cao*.
+- Sự kiện có thứ tự ("… sau đó …") → ô *Sự kiện xảy ra SAU đó* trong *Nâng cao*: **mỗi dòng 1 sự kiện**, mở
+  đầu dòng bằng cụm từ nối để đặt khoảng cách (frame ≈ giây): `ngay sau đó`/`liền` 0–10, `rồi`/`sau đó` 0–60,
+  `một lúc sau`/`lát sau` 30–300 (tiếng Anh: `right after`, `then`, `later`…); dòng không có cụm từ dùng ô
+  *Khoảng cách tối đa*. Hoặc dán cả đề đánh số `E1. … E2. … E3. …` vào ô truy vấn chính. Mỗi chuỗi hiện k ảnh liền
+  nhau (`#1 E1`, `#1 E2`…), click ảnh nào cũng xem frame lân cận / nộp được. Khoảng vượt [min, max] bị phạt
+  `0.01·Δ²` trên thang z-score — **chưa tinh chỉnh trên Castle5000** (bảng cụm từ lấy từ đề AIC). Kiểm chứng VLM
+  tạm tắt ở chế độ chuỗi.
 - Lọc theo video khi đã biết chắc video (ô *Chỉ tìm trong video*).
 
 ## Hướng cải tiến (khi còn thời gian)
@@ -161,6 +175,9 @@ app.py                 giao diện Gradio
 submit.py              nộp bài / thử định dạng từ dòng lệnh (qua lớp bảo vệ, --force để bỏ qua cảnh báo)
 benchmark.py           đo R@K / MRR / mức sự kiện trên bộ test có đáp án
 src/guard.py           lớp bảo vệ nộp bài + sổ ghi
+src/qa_match.py        đáp án QA cùng nghĩa (số ↔ chữ, "3 người" ↔ "3", màu Việt ↔ Anh, có/không ↔ yes/no)
+src/chain.py           chuỗi k sự kiện theo thời gian: ATLAS DP + bảng cụm từ nối + đọc đề E1/E2/…
+tests/                 pytest (không cần model/ảnh): pip install pytest && python -m pytest
 src/objects.py         đếm người/vật trên 1 ảnh (YOLO) có khung
 src/qa.py              loại câu QA, tách mô tả cảnh, xếp ảnh đông nhất, chuẩn hoá/so khớp đáp án
 bench/explore.py       báo cáo khám phá dữ liệu (HTML)
@@ -173,3 +190,12 @@ src/translate.py       dịch VI->EN (Google, dự phòng opus-mt-vi-en offline)
 src/vlm.py             trợ lý QA (Qwen2.5-VL)
 src/people.py          chỉ mục người: tìm, người giống, gom nhóm đếm người
 ```
+
+## Đo và nhật ký
+
+- `benchmark.py` (cell 7): KIS trên `bench/kis_all.jsonl` (24 câu, 3 batch), thêm `--vlm-rerank 20` để đo
+  kiểm chứng VLM, `--snapshot` / `--compare` để biết câu nào tốt lên / tệ đi giữa 2 lần sửa.
+- `bench/qa_bench.py` (cell 7b) chạy trên `bench/qa_all.jsonl`: 36 câu QA (25 câu Batch3 + 11 câu Batch1/2), mỗi câu chỉ tìm trong batch của nó.
+- `query_log.jsonl` (cạnh sổ ghi nộp bài trên Drive): app ghi mỗi lần tìm (câu VI/EN, top-30) và mỗi lần nộp
+  (ảnh nộp, hạng của nó trong kết quả, số giây từ lần tìm, kết quả DRES). Sau buổi thi, đối chiếu với
+  CORRECT/WRONG để có bộ benchmark thật.

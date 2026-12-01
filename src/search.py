@@ -14,6 +14,13 @@ def _zscore(s: np.ndarray) -> np.ndarray:
     return (s - s.mean()) / (s.std() + 1e-6)
 
 
+def add_person_scores(scores: np.ndarray, person_frame: np.ndarray, weight: float) -> np.ndarray:
+    """Điểm ảnh + weight * z-score(điểm người khớp nhất trong ảnh). weight 0 = không đổi gì."""
+    if not weight:
+        return scores
+    return scores + float(weight) * _zscore(np.asarray(person_frame, dtype=np.float32))
+
+
 def load_embeddings(model_dir: Path) -> np.ndarray:
     parts = sorted(model_dir.glob("part_*.npy"))
     if not parts:
@@ -186,22 +193,45 @@ class SearchEngine:
                 break
         return [(e[0], e[1], e[2]) for e in kept]
 
-    def temporal(self, sA, sB, max_gap: int, k: int, mask=None, n_cand: int = 3000):
-        """Sự kiện A rồi sự kiện B trong cùng video, B sau A tối đa max_gap (đơn vị frame index)."""
-        cand = self.topk(sA, n_cand, mask)
-        out = []
-        for r, a in cand:
-            vid = self.video[r]
-            ids, frames = self.by_video[vid], self.frames_sorted[vid]
-            p = self.pos_in_video[r]
-            hi = np.searchsorted(frames, self.frame[r] + max_gap, side="right")
-            win = ids[p + 1:hi]
-            if len(win) == 0:
+    def chain(self, event_scores: list[np.ndarray], gaps: list[tuple[float, float] | None], k: int,
+              mask=None, alpha: float = 0.01, beta: float = 0.01, per_event: int = 150,
+              per_video: int = 40, dedup_gap: int | None = None):
+        """k sự kiện theo thứ tự thời gian trong cùng giờ/video (ATLAS, src/chain.py).
+
+        Mỗi giờ/video: chỉ xét các frame nằm trong top-`per_event` của ÍT NHẤT 1 sự kiện (trong giờ đó)
+        để ma trận DP nhỏ; frame index dùng làm thời gian (≈ giây). gaps[i] = (min, max) frame giữa
+        sự kiện i và i+1. dedup_gap: bỏ chuỗi có BẤT KỲ sự kiện nào nằm trong ±dedup_gap frame của
+        cùng sự kiện đó ở 1 chuỗi tốt hơn đã giữ -> mỗi chuỗi trên gallery là 1 lần xảy ra khác nhau
+        (không lặp lại E1/E2 chỉ đổi E3); phương án khác cho từng sự kiện xem bằng ảnh lân cận.
+        Trả về [(tuple các row theo thứ tự sự kiện, điểm chuỗi)] tốt nhất trước."""
+        from .chain import atlas_align
+
+        S = np.stack([np.asarray(s, dtype=np.float32) for s in event_scores])  # (E, N)
+        allowed = np.ones(self.N, bool) if mask is None else np.asarray(mask, bool)
+        cands = []
+        for vid, ids in self.by_video.items():
+            ids = ids[allowed[ids]]
+            if len(ids) < len(S):
                 continue
-            j = int(win[np.argmax(sB[win])])
-            out.append((r, j, a + float(sB[j])))
-        out.sort(key=lambda t: -t[2])
-        return out[:k]
+            sub = S[:, ids]
+            m = min(per_event, len(ids))
+            cols = np.unique(np.argpartition(-sub, m - 1, axis=1)[:, :m])  # vị trí trong ids, tăng dần theo frame
+            if len(cols) < len(S):
+                continue
+            for c, sc in atlas_align(sub[:, cols], self.frame[ids[cols]], gaps, alpha, beta, top_n=per_video):
+                cands.append((tuple(int(ids[cols[j]]) for j in c), sc))
+        cands.sort(key=lambda t: -t[1])
+        out = []
+        for rows, sc in cands:
+            if dedup_gap is not None and any(
+                    self.video[rows[0]] == self.video[kr[0]]
+                    and any(abs(int(self.frame[a]) - int(self.frame[b])) <= dedup_gap for a, b in zip(rows, kr))
+                    for kr, _ in out):
+                continue
+            out.append((rows, sc))
+            if len(out) >= k:
+                break
+        return out
 
     def neighbors(self, row: int, n: int = 10) -> list[int]:
         ids = self.by_video[self.video[row]]

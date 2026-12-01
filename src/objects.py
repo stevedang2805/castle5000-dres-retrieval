@@ -27,7 +27,10 @@ COCO = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "t
         "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors",
         "teddy bear", "hair drier", "toothbrush"]
 # Tham số phát hiện dùng chung cho build_people.py và chế độ live (để số đếm 2 nơi giống nhau)
-DET = {"model": "yolo11m.pt", "conf": 0.4, "obj_conf": 0.3, "min_height": 60, "imgsz": 960}
+# Đo 30/11 trên 22 ảnh đếm bằng mắt (cả 3 batch): conf 0.4 + bỏ người cao < 60px -> đếm đúng 73% (toàn đếm THIẾU,
+# mất người ngồi sofa phòng khách); conf 0.3, không lọc chiều cao -> 91% (20/22), không ảnh nào đếm dư.
+# Chia 4 ô: đếm dư nặng. Đo lại: python bench/count_bench.py
+DET = {"model": "yolo11m.pt", "conf": 0.3, "obj_conf": 0.3, "min_height": 0, "imgsz": 960}
 
 
 def detect(model, paths: list[str], conf: float = DET["conf"], obj_conf: float = DET["obj_conf"],

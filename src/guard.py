@@ -6,6 +6,8 @@ Chặn:
   - nộp nhầm loại (ảnh vào task QA / chữ vào task KIS),
   - task đã có đáp án CORRECT (DRES sẽ từ chối, mọi lần nộp sau là vô ích),
   - nộp trùng đáp án đã nộp (kể cả sau khi khởi động lại app — sổ ghi lưu ra file),
+  - QA: nộp đáp án CÙNG NGHĨA với bài đã nộp ("3" / "ba" / "3 người") — chặn cứng nếu bài đó đã WRONG,
+    cảnh báo (cần 'bỏ qua cảnh báo') nếu bài đó đang chờ chấm,
   - nộp lại đáp án mà lần trước bị lỗi mạng chưa rõ server đã nhận hay chưa
     (phải kiểm tra Viewer rồi tự bật "bỏ qua cảnh báo"),
   - đáp án QA dài bất thường (quy chế: chỉ ghi đáp án ngắn).
@@ -23,6 +25,7 @@ from pathlib import Path
 import requests
 
 from .dres import DRESClient
+from .qa_match import equivalent
 
 # giải thích mã lỗi theo quy chế BTC (mục 7.3 / 8)
 HINTS = [
@@ -78,6 +81,33 @@ class SubmitGuard:
         return [r for r in self.rows if r["eval"] == eval_id and r["task"] == task]
 
     # ------------------------------------------------------------- checks
+    @staticmethod
+    def _qa_equivalent(hist: list[dict], text: str, override: bool) -> str:
+        """Trọng tài chấm QA theo NGHĨA: '3', 'ba', '3 người' là cùng 1 đáp án.
+        Đáp án tương đương đã bị chấm WRONG -> chặn cứng (nộp lại chắc chắn bị trừ điểm).
+        Tương đương với bài đã gửi khác (chờ chấm / không rõ) -> cảnh báo, tick 'bỏ qua' mới nộp."""
+        prev = []
+        for r in hist:
+            if r.get("kind") != "qa" or r.get("outcome") not in ("sent", "uncertain"):
+                continue
+            try:
+                ptext = json.loads(r["key"]).get("text", "")
+            except (ValueError, AttributeError):
+                continue
+            if equivalent(text, ptext):
+                prev.append((ptext, r.get("verdict"), r.get("outcome")))
+        wrong = [p for p, v, _ in prev if v == "WRONG"]
+        if wrong:
+            return (f"❌ '{text}' cùng nghĩa với '{wrong[0]}' — đã bị chấm WRONG. Trọng tài chấm theo nghĩa nên "
+                    f"nộp lại chắc chắn sai và bị trừ điểm. Không nộp.")
+        if prev and not override:
+            p, v, o = prev[0]
+            state = "lỗi mạng, chưa rõ" if o == "uncertain" else (v or "đã gửi")
+            return (f"⚠️ '{text}' cùng nghĩa với '{p}' đã nộp ({state}) — trọng tài chấm theo nghĩa nên gần như "
+                    f"chắc chắn bị tính là cùng 1 đáp án. Chờ kết quả chấm; chỉ tick 'bỏ qua cảnh báo' nếu chắc "
+                    f"chắn 2 đáp án KHÁC nghĩa.")
+        return ""
+
     def _context(self, eval_id: str) -> tuple[dict, dict]:
         task = self.c.current_task(eval_id) or {}
         state = self.c.state(eval_id) or {}
@@ -124,6 +154,10 @@ class SubmitGuard:
             if any(r["outcome"] == "uncertain" for r in same) and not override:
                 return False, ("⚠️ Lần nộp trước của đáp án này bị lỗi mạng — KHÔNG rõ server đã nhận chưa. "
                                "Xem Viewer: nếu chưa có thì tick 'bỏ qua cảnh báo' rồi nộp lại.")
+            if kind == "qa":
+                blocked = self._qa_equivalent(hist, answer["text"], override)
+                if blocked:
+                    return False, blocked
             row = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "eval": eval_id, "task": name, "kind": kind,
                    "key": key}
             try:
