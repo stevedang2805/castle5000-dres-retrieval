@@ -21,6 +21,31 @@ def add_person_scores(scores: np.ndarray, person_frame: np.ndarray, weight: floa
     return scores + float(weight) * _zscore(np.asarray(person_frame, dtype=np.float32))
 
 
+def load_person_counts(index_dir, n: int, conf: float = 0.3) -> np.ndarray | None:
+    """Số người YOLO đếm được trên mỗi ảnh (mảng n, ngưỡng conf giống app/build_people.py) — None nếu chưa có cell 4b."""
+    f = Path(index_dir) / "people" / "people.csv"
+    if not f.exists():
+        return None
+    p = pd.read_csv(f, usecols=["row", "conf"])
+    g = p[p.conf >= conf].groupby("row").size()
+    out = np.zeros(n, dtype=np.int16)
+    out[g.index.to_numpy(dtype=int)] = g.to_numpy()
+    return out
+
+
+def add_count_prior(scores: np.ndarray, counts, n_say, weight: float, min_n: int = 4,
+                    lo: int = 3, hi: int = 1) -> np.ndarray:
+    """Câu nói 'n người' (n >= min_n) -> cộng `weight` (đơn vị z-score) cho ảnh có máy đếm trong [n-lo, n+hi].
+    Máy hay đếm THIẾU 1–3 người (ảnh đông) nên cửa sổ lệch về phía nhỏ. Chỉ dùng cho n lớn: đo trên đề thi thật,
+    '1 người'/'2 người' thường là 1 người trong nhiều người nên số đếm không nói lên gì, còn '10 người' chỉ ~5% ảnh khớp."""
+    if not weight or counts is None or not n_say or n_say < min_n:
+        return scores
+    c = np.asarray(counts)
+    s = scores.copy()
+    s[(c >= n_say - lo) & (c <= n_say + hi)] += float(weight)
+    return s
+
+
 def load_embeddings(model_dir: Path) -> np.ndarray:
     parts = sorted(model_dir.glob("part_*.npy"))
     if not parts:
@@ -57,7 +82,18 @@ class SearchEngine:
 
                     enc = OpenCLIPEncoder(m["arch"], m["pretrained"], cfg.get("query_device", "cpu"),
                                           text_only=True)
-            self.models.append({**m, "emb": emb, "enc": enc})
+            entry = {**m, "emb": emb, "enc": enc, "tiles": None}
+            td = index_dir / "tiles" / m["key"]  # chỉ mục theo ô ảnh (build_tiles.py) — tuỳ chọn
+            if td.exists() and any(td.glob("part_*.npy")):
+                tinfo = json.loads((td / "info.json").read_text()) if (td / "info.json").exists() else {}
+                nt = int(tinfo.get("tiles", 8))
+                tl = load_embeddings(td)
+                if tl.shape[0] == self.N * nt and tinfo.get("arch", m["arch"]) == m["arch"]:
+                    entry["tiles"], entry["n_tiles"] = tl, nt
+                    print(f"[search] model '{m['key']}': + {nt} ô/ảnh {tl.shape}")
+                else:
+                    print(f"[search] bỏ qua ô ảnh '{m['key']}' ({tl.shape[0]} ô, cần {self.N * nt}) — chạy lại build_tiles.py")
+            self.models.append(entry)
             print(f"[search] model '{m['key']}': {emb.shape}")
         if not self.models:
             raise RuntimeError("Không có model nào dùng được")
@@ -135,14 +171,39 @@ class SearchEngine:
                 total += w[key] * _zscore(s)
         return total
 
+    @property
+    def has_tiles(self) -> bool:
+        return any(m.get("tiles") is not None for m in self.models)
+
+    def tile_scores(self, vi: str, en: str, split: bool = True) -> dict:
+        """Điểm theo ô ảnh của từng model: {key: array N} = cosine của ô khớp nhất trong mỗi ảnh (build_tiles.py)."""
+        out = {}
+        for m in self.models:
+            if m.get("tiles") is None:
+                continue
+            texts = self._texts(m, vi, en, split)
+            if not texts:
+                continue
+            q = self._encode(m, texts).mean(0)
+            out[m["key"]] = (m["tiles"] @ (q / (np.linalg.norm(q) + 1e-8))).reshape(self.N, m["n_tiles"]).max(1)
+        return out
+
     def text_scores(self, vi: str, en: str, split: bool = True, fusion: str | None = None,
-                    weights: dict | None = None, query_mode: str | None = None) -> np.ndarray:
+                    weights: dict | None = None, query_mode: str | None = None,
+                    tile_weight: float | None = None) -> np.ndarray:
+        """tile_weight: trọng số điểm ô ảnh (None = search.tile_weight trong config, mặc định 0 = tắt)."""
         per = self.model_scores(vi, en, split, query_mode)
         if not per:
             if vi and not en:  # không có model nào nhận tiếng Việt -> đành dùng câu gốc cho model EN
-                return self.text_scores(vi, vi, split, fusion, weights, query_mode)
+                return self.text_scores(vi, vi, split, fusion, weights, query_mode, tile_weight)
             raise ValueError("Truy vấn rỗng")
-        return self.fuse(per, fusion, weights)
+        total = self.fuse(per, fusion, weights)
+        tw = self.cfg.get("search", {}).get("tile_weight", 0) if tile_weight is None else tile_weight
+        if tw and self.has_tiles:
+            tiles = self.tile_scores(vi, en, split)
+            if tiles:
+                total = total + float(tw) * self.fuse(tiles, fusion, weights)
+        return total
 
     # ----------------------------------------------------------------- image
     def image_scores(self, row: int) -> np.ndarray:
@@ -150,6 +211,67 @@ class SearchEngine:
         for m in self.models:
             total += float(m.get("weight", 1.0)) * _zscore(m["emb"] @ m["emb"][row])
         return total
+
+    def feedback_scores(self, pos, neg=()) -> np.ndarray:
+        """Relevance feedback DO NGƯỜI chọn: trung bình image_scores() của các ảnh đã 👍 trừ trung bình của các ảnh
+        đã 👎 (mỗi ảnh đã z-score theo từng model nên cộng thẳng vào text_scores() được). Khác PRF tự động (đo thấy
+        hại — xem prf_scores) ở chỗ ảnh "đúng" là do NGƯỜI xác nhận, không phải cứ lấy top. Đo trên đề thi thật
+        (docs/ket_qua_ablation.md, mô phỏng 1 lần 👍 ảnh cùng cảnh): top-5 36% -> 52%, MRR 0.333 -> 0.409."""
+        pos, neg = list(pos or []), list(neg or [])
+        if not pos and not neg:
+            return np.zeros(self.N, dtype=np.float32)
+        p = np.mean([self.image_scores(r) for r in pos], axis=0) if pos else None
+        n = np.mean([self.image_scores(r) for r in neg], axis=0) if neg else None
+        if p is None:
+            return -n
+        if n is None:
+            return p
+        return p - n
+
+    # ---------------------------------------------------------------- refine
+    def prf_scores(self, scores: np.ndarray, m: int = 5, mask=None, gap: int = 30,
+                   weights: dict | None = None) -> np.ndarray:
+        """Pseudo-relevance feedback (Rocchio trong không gian ảnh): lấy `m` SỰ KIỆN đầu bảng (không lấy 5 ảnh gần
+        giống nhau của cùng 1 cảnh), trung bình embedding ảnh của chúng rồi chấm lại mọi ảnh theo độ giống tâm đó.
+        Không cần người dùng chọn ảnh — bản tự động của relevance feedback (Ma & Ngo, ICMR'25)."""
+        top = [r for r, _, _ in self.topk_events(scores, m, mask, gap=gap)]
+        if not top:
+            return np.zeros(self.N, dtype=np.float32)
+        per = {}
+        for mod in self.models:
+            c = mod["emb"][top].mean(0)
+            per[mod["key"]] = mod["emb"] @ (c / (np.linalg.norm(c) + 1e-8))
+        return self.fuse(per, "zsum", weights)
+
+    def temporal_smooth(self, scores: np.ndarray, window: int = 2, gamma: float = 0.5) -> np.ndarray:
+        """Làm mượt điểm theo thời gian: ảnh liền kề trong cùng giờ là cùng 1 sự kiện nên điểm nhiễu của 1 ảnh được
+        kéo về trung bình ±`window` ảnh: điểm' = (1-γ)·điểm + γ·trung bình cửa sổ. γ=0 = không đổi."""
+        if not gamma or window < 1:
+            return scores
+        out = np.empty(self.N, dtype=np.float32)
+        k = 2 * window + 1
+        ker = np.ones(k, dtype=np.float32) / k
+        for ids in self.by_video.values():
+            x = scores[ids].astype(np.float32)
+            m = np.convolve(np.pad(x, window, mode="edge"), ker, mode="valid")
+            out[ids] = (1.0 - gamma) * x + gamma * m
+        return out
+
+    def refine(self, scores: np.ndarray, mask=None, prf_weight: float | None = None, prf_k: int | None = None,
+               smooth_gamma: float | None = None, smooth_window: int | None = None, gap: int = 30,
+               weights: dict | None = None) -> np.ndarray:
+        """Bước sau khi có điểm chữ (+ giờ/số người): PRF rồi làm mượt thời gian. None = lấy từ config (search.*),
+        mặc định đều 0 = tắt. Điểm PRF được z-score nên prf_weight cùng đơn vị với điểm chữ đã chuẩn hoá."""
+        cfg = self.cfg.get("search", {})
+        pw = cfg.get("prf_weight", 0) if prf_weight is None else prf_weight
+        pk = int(cfg.get("prf_k", 5) if prf_k is None else prf_k)
+        g = cfg.get("smooth_gamma", 0) if smooth_gamma is None else smooth_gamma
+        w = int(cfg.get("smooth_window", 2) if smooth_window is None else smooth_window)
+        if pw:
+            scores = scores + float(pw) * self.prf_scores(scores, pk, mask, gap, weights)
+        if g:
+            scores = self.temporal_smooth(scores, w, float(g))
+        return scores
 
     # --------------------------------------------------------------- helpers
     def mask(self, videos: str = "", batches: str = "") -> np.ndarray | None:
@@ -162,6 +284,24 @@ class SearchEngine:
             mb = self.meta.batch.isin(bs).to_numpy()
             mk = mb if mk is None else (mk & mb)
         return mk
+
+    def hours_mask(self, hours) -> np.ndarray | None:
+        """[8, 9] -> mask các ảnh thuộc giờ 08, 09 (None nếu danh sách rỗng)."""
+        if not hours:
+            return None
+        return self.meta.video.isin({f"{int(h):02d}" for h in hours}).to_numpy()
+
+    def apply_hours(self, scores: np.ndarray, mask, hours, mode) -> tuple[np.ndarray, np.ndarray | None]:
+        """Ưu tiên giờ đọc được từ gợi ý (src/timehint.py). mode: 'filter' = chỉ giữ các giờ đó,
+        số > 0 = cộng thêm bấy nhiêu (đơn vị z-score) cho ảnh trong các giờ đó, None/0 = bỏ qua."""
+        hm = self.hours_mask(hours)
+        if hm is None or not mode:
+            return scores, mask
+        if mode == "filter":
+            return scores, hm if mask is None else (mask & hm)
+        s = scores.copy()
+        s[hm] += float(mode)
+        return s, mask
 
     def topk(self, scores: np.ndarray, k: int, mask=None) -> list[tuple[int, float]]:
         s = scores.copy()
@@ -232,6 +372,28 @@ class SearchEngine:
             if len(out) >= k:
                 break
         return out
+
+    def extent(self, scores: np.ndarray, row: int, margin: float = 1.0, tol: int = 2) -> tuple[int, int]:
+        """Đoạn liền kề (cùng giờ) quanh `row` mà điểm còn >= điểm(row) − margin: trả (ảnh đầu, ảnh cuối) của đoạn.
+        Cho phép gián đoạn tối đa `tol` ảnh điểm thấp liên tiếp (nhiễu) — dùng để nhảy tới 'ảnh ĐẦU TIÊN / CUỐI CÙNG
+        còn thấy vật này' (KIS13 'tấm cuối còn đĩa cheese', KIS15 'ảnh đầu tiên trên bàn trà'). scores = điểm truy vấn
+        chữ, hoặc image_scores(row) khi không có chữ."""
+        ids = self.by_video[self.video[row]]
+        p = int(self.pos_in_video[row])
+        thr = float(scores[row]) - float(margin)
+        ends = []
+        for step in (-1, 1):
+            best, miss, i = p, 0, p
+            while 0 <= i + step < len(ids):
+                i += step
+                if scores[ids[i]] >= thr:
+                    best, miss = i, 0
+                else:
+                    miss += 1
+                    if miss > tol:
+                        break
+            ends.append(int(ids[best]))
+        return ends[0], ends[1]
 
     def neighbors(self, row: int, n: int = 10) -> list[int]:
         ids = self.by_video[self.video[row]]

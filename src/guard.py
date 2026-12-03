@@ -10,6 +10,7 @@ Chặn:
     cảnh báo (cần 'bỏ qua cảnh báo') nếu bài đó đang chờ chấm,
   - nộp lại đáp án mà lần trước bị lỗi mạng chưa rõ server đã nhận hay chưa
     (phải kiểm tra Viewer rồi tự bật "bỏ qua cảnh báo"),
+  - QA: gửi thêm đáp án KHÁC khi bài trước (≤ 90 s) còn đang chờ chấm (cần 'bỏ qua cảnh báo'),
   - đáp án QA dài bất thường (quy chế: chỉ ghi đáp án ngắn).
 Một khoá (lock) đảm bảo 2 nút bấm cùng lúc không gửi 2 bài.
 """
@@ -108,6 +109,23 @@ class SubmitGuard:
                     f"chắn 2 đáp án KHÁC nghĩa.")
         return ""
 
+    PENDING_SEC = 90  # đáp án QA gửi trong vòng ngần này giây mà còn INDETERMINATE = chưa chấm xong
+
+    def _pending_qa(self, hist: list[dict], key: str):
+        """(đáp án, số giây) của bài QA khác đang chờ chấm; None nếu không có."""
+        now = time.time()
+        for r in reversed(hist):
+            if r.get("kind") != "qa" or r.get("outcome") != "sent" or r.get("verdict") != "INDETERMINATE" or r["key"] == key:
+                continue
+            try:
+                age = now - time.mktime(time.strptime(r["ts"], "%Y-%m-%d %H:%M:%S"))
+                text = json.loads(r["key"]).get("text", "")
+            except (ValueError, KeyError):
+                continue
+            if 0 <= age <= self.PENDING_SEC:
+                return text, age
+        return None
+
     def _context(self, eval_id: str) -> tuple[dict, dict]:
         task = self.c.current_task(eval_id) or {}
         state = self.c.state(eval_id) or {}
@@ -158,6 +176,12 @@ class SubmitGuard:
                 blocked = self._qa_equivalent(hist, answer["text"], override)
                 if blocked:
                     return False, blocked
+            if kind == "qa" and not override:
+                pend = self._pending_qa(hist, key)
+                if pend:
+                    return False, (f"⏳ Đáp án '{pend[0]}' gửi cách đây {pend[1]:.0f} giây vẫn đang chờ trọng tài chấm. "
+                                   f"Nộp thêm đáp án KHÁC lúc này dễ thành 2 bài sai (mỗi bài sai bị trừ điểm). "
+                                   f"Xem Viewer; chỉ tick 'bỏ qua cảnh báo' nếu đã thấy bài kia bị chấm sai.")
             row = {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "eval": eval_id, "task": name, "kind": kind,
                    "key": key}
             try:

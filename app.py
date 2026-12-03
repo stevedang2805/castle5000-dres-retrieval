@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 
+import numpy as np
 import pandas as pd
 import json
 import re
@@ -21,7 +22,8 @@ from src import chain
 from src import translate as tr
 from src.config import load_config
 from src.dres import DRESClient, Formatter
-from src.search import SearchEngine, add_person_scores
+from src.search import SearchEngine, add_count_prior, add_person_scores
+from src.timehint import hour_label, mentioned_count, parse_count_range, parse_hours
 from src.vlm import _is_vietnamese as _is_vi
 
 ap = argparse.ArgumentParser()
@@ -33,6 +35,7 @@ args = ap.parse_args()
 
 CFG = load_config(args.config)
 tr.BACKEND = CFG.get("translate_backend", "auto")
+tr.OFFLINE_MODEL = CFG.get("translate_offline_model") or tr.OFFLINE_MODEL
 ENGINE = SearchEngine(CFG)
 FMT = Formatter(CFG["submission"])
 D = CFG["dres"]
@@ -70,6 +73,10 @@ GUARD = SubmitGuard(DRES, CFG["submission"].get("ledger") or Path(CFG["index_dir
 # trong kết quả -> đối chiếu với CORRECT/WRONG của DRES = dữ liệu benchmark thật từ mỗi buổi luyện tập/thi
 QLOG = Path(CFG["submission"].get("query_log") or GUARD.path.parent / "query_log.jsonl")
 _LAST_SEARCH = {"ts": None}
+# ảnh hạng 1 giữ nguyên qua 2 lần tìm liên tiếp -> gợi ý "nên nộp" (KIS02 lúc thi: hạng 1 từ giây 15 mà
+# không ai nộp, mất ~950 điểm). Theo dõi toàn app (như _LAST_SEARCH) — đổi hẳn sang truy vấn khác vẫn có thể
+# trùng ngẫu nhiên top-1, nhưng ảnh hưởng không lớn vì chỉ là một dòng gợi ý, không chặn gì.
+_STABLE = {"row": None, "streak": 0}
 
 
 def _qlog(rec: dict):
@@ -88,7 +95,7 @@ def thumb(row: int) -> str:
     out = THUMB_DIR / (rel.rsplit(".", 1)[0] + ".jpg")
     if not out.exists():
         out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_suffix(".tmp.jpg")
+        tmp = out.with_suffix(f".{threading.get_ident()}.tmp.jpg")  # mỗi luồng 1 file tạm riêng
         with Image.open(ENGINE.path(row)) as im:
             im = im.convert("RGB")
             im.thumbnail((384, 384))
@@ -107,10 +114,44 @@ def _pregen_thumbs():
     print(f"[thumb] xong {ENGINE.N} thumbnail ({time.time() - t0:.0f}s)")
 
 
+_PCNT = {"arr": None, "tried": False}
+
+
+def person_counts():
+    """Số người YOLO đếm được trên mỗi ảnh (mảng N, conf 0.3) — None nếu chưa có chỉ mục người (cell 4b)."""
+    if not _PCNT["tried"]:
+        _PCNT["tried"] = True
+        try:
+            if OBJECTS is not None and not OBJECTS.live:
+                arr = np.zeros(ENGINE.N, dtype=np.int16)
+                t = QA.counts_table(OBJECTS.det, "person", 0.3)
+                arr[t.index.to_numpy(dtype=int)] = t.to_numpy()
+                _PCNT["arr"] = arr
+        except Exception as e:
+            print("[person_counts]", e)
+    return _PCNT["arr"]
+
+
 def caption(row: int, score: float | None = None, extra: str = "") -> str:
     r = ENGINE.meta.iloc[row]
     s = f"{r.stem}" + (f" | {score:.2f}" if score is not None else "")
+    pc = person_counts()
+    if pc is not None:  # số người máy đếm được — nhìn thumbnail là biết ngay ảnh 'đông người' (KIS02 '10 người')
+        s += f" · {int(pc[row])}👤"
     return s + extra
+
+
+def people_mask(text: str):
+    """Ô 'Số người trong ảnh' -> mask các ảnh có số người máy đếm nằm trong khoảng; (mask|None, thông báo)."""
+    rng = parse_count_range(text)
+    if not (text or "").strip():
+        return None, ""
+    if rng is None:
+        return None, f" ⚠️ Không hiểu '{text}' ở ô số người (vd: 10 · 8-12 · ≥8)."
+    pc = person_counts()
+    if pc is None:
+        return None, " ⚠️ Chưa có chỉ mục người (cell 4b) nên chưa lọc được theo số người."
+    return (pc >= rng[0]) & (pc <= rng[1]), f" 👤 Chỉ ảnh máy đếm {text.strip()} người."
 
 
 def gallery_items(rows_scores):
@@ -176,28 +217,67 @@ def _events(vi: str, next_vi: str) -> tuple[list[str], list[str]]:
     return first, gaps
 
 
-def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, retranslate):
-    out = _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, retranslate)
-    en_out, _, rows, status = out
+def _hour_hint(vi: str, next_vi: str, use: bool):
+    """Giờ đọc được từ câu (src/timehint.py) -> (danh sách giờ, cách dùng, ghi chú hiển thị).
+    search.hour_hint trong config: số = cộng thêm bấy nhiêu điểm cho ảnh trong các giờ đó (mặc định 1.0),
+    'filter' = chỉ tìm trong các giờ đó, 0 = tắt. Lúc thi 16/25 lần nộp KIS sai là sai giờ và không ai dùng ô lọc giờ."""
+    mode = CFG.get("search", {}).get("hour_hint", 1.0)
+    if not use or not mode:
+        return [], None, ""
+    hrs, found = parse_hours(f"{vi} {next_vi}")
+    if not hrs:
+        return [], None, ""
+    how = "chỉ tìm trong" if mode == "filter" else "ưu tiên"
+    return hrs, mode, (f" 🕒 Đọc được giờ **{hour_label(hrs)}** (từ '{found[0]}') → {how} các giờ đó "
+                       f"(bỏ tick '🕒 Tự đọc giờ' để tắt).")
+
+
+def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos, fb_neg,
+             retranslate):
+    out = _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos,
+                     fb_neg, retranslate)
+    en_out, items, rows, status = out
     if rows:
         _LAST_SEARCH["ts"] = time.time()
+        if rows[0] == _STABLE["row"]:
+            _STABLE["streak"] += 1
+        else:
+            _STABLE["row"], _STABLE["streak"] = rows[0], 1
+        if _STABLE["streak"] >= 2:
+            status += (f"\n\n⭐ **Ổn định** — ảnh hạng 1 ({ENGINE.meta.stem.iat[rows[0]]}) giữ nguyên qua "
+                       f"{_STABLE['streak']} lần tìm liên tiếp → có thể đã đúng, cân nhắc nộp sớm.")
         _qlog({"kind": "search", "vi": (vi or "").strip(), "en": en_out, "next": (next_vi or "").strip(),
                "filter": {"videos": videos or "", "batches": batches or ""}, "dedup": bool(dedup),
                "retranslate": bool(retranslate), "top30": [ENGINE.meta.stem.iat[r] for r in rows[:30]],
-               "status": status[:300]})
-    return out
+               "hours": _hour_hint((vi or en or "").strip(), (next_vi or "").strip(), use_hours)[0],
+               "people": (people or "").strip(),
+               "feedback": {"pos": len(fb_pos or []), "neg": len(fb_neg or [])}, "status": status[:300]})
+    else:
+        _STABLE["row"], _STABLE["streak"] = None, 0
+    return en_out, items, rows, status
 
 
-def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, retranslate):
+def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos, fb_neg,
+               retranslate):
     t0 = time.time()
     vi, en, next_vi = (vi or "").strip(), (en or "").strip(), (next_vi or "").strip()
     if not (vi or en):
         return en, [], [], "Nhập truy vấn trước đã."
     mask = ENGINE.mask(videos or "", batches or "")
+    pm, pnote = people_mask(people)
+    if pm is not None:
+        mask = pm if mask is None else (mask & pm)
+    hrs, hmode, hnote = _hour_hint(vi or en, next_vi, use_hours)  # chỉ gõ câu EN thì đọc giờ từ câu EN
+    n_say = mentioned_count(vi)
+    if n_say and not (people or "").strip() and person_counts() is not None:
+        pnote += (f" 💡 Câu nhắc {n_say} người → thử ô '👤 Số người' = {max(n_say - 3, 1)}-{n_say + 1} "
+                  f"(máy đếm thường thiếu 1–3 người).")
+    chaining = _is_chain(vi, next_vi)
     fallback = ""
-    if _is_chain(vi, next_vi):
+    if chaining:
         try:
-            return _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retranslate, t0)
+            res = _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retranslate, t0, hrs, hmode)
+            return res[0], res[1], res[2], res[3] + hnote + pnote
         except Exception as e:  # lưới an toàn: tìm chuỗi lỗi thì vẫn tìm được như 1 câu, app không đứng
             import traceback
 
@@ -206,18 +286,28 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
     vi, en_show, en_use = _prep(vi, en, retranslate)
     note = "" if (en_use or not CFG["translate"]) else " ⚠️ Dịch lỗi → chỉ dùng SigLIP2 với câu tiếng Việt; hãy tự gõ câu EN."
     sA = ENGINE.text_scores(vi, en_use, split)
+    sA, mask = ENGINE.apply_hours(sA, mask, hrs, hmode)
     pw = float(CFG.get("search", {}).get("person_weight", 0) or 0)
     if pw and PEOPLE is not None:  # mặc định tắt (0); bật khi benchmark cho thấy có lợi
         try:
             sA = add_person_scores(sA, PEOPLE.frame_scores(vi, en_use, ENGINE.N), pw)
         except Exception as e:
             print("[person_weight]", e)
+    cw = float(CFG.get("search", {}).get("count_prior", 0) or 0)
+    if cw and not (people or "").strip():  # câu nói 'n người' (n lớn) -> ưu tiên ảnh máy đếm gần n; mặc định tắt (0)
+        sA = add_count_prior(sA, person_counts(), n_say, cw)
+    sA = ENGINE.refine(sA, mask, gap=int(gap))  # PRF + làm mượt thời gian theo config (search.prf_weight / smooth_gamma), mặc định tắt
+    fbw = float(CFG.get("search", {}).get("feedback_weight", 0) or 0)
+    fnote = ""
+    if fbw and (fb_pos or fb_neg):  # ảnh đã 👍/👎 (tab tìm KIS) -> cộng độ giống vào điểm chữ
+        sA = sA + fbw * ENGINE.feedback_scores(fb_pos, fb_neg)
+        fnote = f" 👍 Đã tính {len(fb_pos or [])} ảnh thích" + (f", 👎 {len(fb_neg or [])} ảnh loại" if fb_neg else "") + "."
     rows, items = _ranked(sA, k, mask, dedup, gap)
     status = f"{len(rows)} {'sự kiện' if dedup else 'kết quả'} ({time.time() - t0:.2f}s)"
-    return en_show, items, rows, status + note + fallback
+    return en_show, items, rows, status + note + fallback + hnote + pnote + fnote
 
 
-def _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retranslate, t0):
+def _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retranslate, t0, hrs=(), hmode=None):
     try:
         texts, phrases = _events(vi, next_vi)
     except ValueError as e:  # đánh số E1/E2… sai -> báo để người dùng sửa, không tìm bừa
@@ -227,7 +317,9 @@ def _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retransl
         # sự kiện 1 gõ bình thường (không đánh số) -> tôn trọng câu EN người dùng đã sửa
         single_first = i == 0 and texts[0] == vi
         _, e_show, e_use = _prep(t, en if single_first else "", retranslate if single_first else True)
-        scores.append(ENGINE.text_scores(t, e_use, split))
+        sc_i = ENGINE.text_scores(t, e_use, split)
+        sc_i, mask = ENGINE.apply_hours(sc_i, mask, hrs, hmode)  # giờ trong câu (thường ở sự kiện cuối) áp cho cả chuỗi
+        scores.append(sc_i)
         ens.append(e_show)
     bounds = [chain.translate_gap_phrase(p) if p else (0.0, float(max_gap)) for p in phrases]
     res = ENGINE.chain(scores, bounds, int(k), mask, dedup_gap=int(gap) if dedup else None)
@@ -317,16 +409,141 @@ def maybe_rerank(auto, rows, vi, en, n, items, next_vi=""):
     return do_rerank(rows, vi, en, n, items, next_vi)
 
 
+N_SEL = 6  # số output của select_row: sel_state, big, info, nb_gallery, nb_state, scrub
+
+
 def select_row(row: int):
     nb = ENGINE.neighbors(row, 12)
     items = [(thumb(r), caption(r) + (" ◀" if r == row else "")) for r in nb]
-    return row, ENGINE.path(row), info_md(row), items, nb
+    n = len(ENGINE.by_video[ENGINE.video[row]])
+    scrub = gr.update(minimum=0, maximum=max(n - 1, 1), value=int(ENGINE.pos_in_video[row]),
+                      label=f"Tua trong giờ {ENGINE.video[row]} — ảnh {int(ENGINE.pos_in_video[row]) + 1}/{n} "
+                            f"(kéo rồi thả)")
+    return row, ENGINE.path(row), info_md(row), items, nb, scrub
 
 
 def on_select(rows, evt: gr.SelectData):
     if not rows or evt.index is None:
-        return gr.update(), gr.update(), gr.update(), gr.update(), gr.update()
+        return [gr.update()] * N_SEL
     return select_row(rows[evt.index])
+
+
+# ---- tua frame: lúc thi chỉ có dải ±12 ảnh quanh ảnh đang chọn -> không với tới ảnh trước/sau xa hơn (KIS13, 15)
+def nav(sel, delta):
+    """Dịch `delta` ảnh trong cùng giờ (ảnh liền kề theo thứ tự thời gian)."""
+    if sel is None:
+        return [gr.update()] * N_SEL
+    ids = ENGINE.by_video[ENGINE.video[sel]]
+    p = min(max(int(ENGINE.pos_in_video[sel]) + int(delta), 0), len(ids) - 1)
+    return select_row(int(ids[p]))
+
+
+def scrub_to(sel, pos):
+    """Kéo thanh tua tới vị trí `pos` (thứ tự ảnh trong giờ)."""
+    if sel is None or pos is None:
+        return [gr.update()] * N_SEL
+    ids = ENGINE.by_video[ENGINE.video[sel]]
+    p = min(max(int(pos), 0), len(ids) - 1)
+    if int(ids[p]) == sel:
+        return [gr.update()] * N_SEL
+    return select_row(int(ids[p]))
+
+
+# ---- phản hồi 👍/👎 (relevance feedback DO NGƯỜI chọn, ENGINE.feedback_scores)
+# Mô phỏng trên đề thi thật (docs/ket_qua_ablation.md): 1 lần 👍 ảnh cùng cảnh -> top-5 36% → 52%, số câu KIS
+# vào top-5 ở 1 mốc gợi ý 8 → 11/16. Khác nút 'Tìm ảnh giống' (bỏ hẳn câu chữ) ở chỗ GIỮ câu chữ + cộng dồn
+# nhiều lần 👍/👎 + xoá được từng ảnh nếu bấm nhầm.
+def fb_items(pos, neg):
+    return [(thumb(r), f"👍 {ENGINE.meta.stem.iat[r]}") for r in (pos or [])] + \
+           [(thumb(r), f"👎 {ENGINE.meta.stem.iat[r]}") for r in (neg or [])]
+
+
+def fb_note(pos, neg):
+    if not pos and not neg:
+        return "Chưa có ảnh nào — chọn 1 ảnh (gallery/frame lân cận) rồi bấm 👍/👎."
+    return f"👍 {len(pos or [])} ảnh thích · 👎 {len(neg or [])} ảnh loại — lần 🔎 Tìm tiếp theo sẽ tự tính các ảnh này."
+
+
+def fb_toggle(sel, pos, neg, like: bool):
+    """Bấm 👍/👎 ảnh đang chọn: thêm vào danh sách tương ứng (gỡ khỏi danh sách kia nếu có); bấm lại = gỡ ra."""
+    if sel is None:
+        return gr.update(), pos, neg, "Chọn 1 ảnh trước (gallery hoặc frame lân cận)."
+    pos, neg = list(pos or []), list(neg or [])
+    tgt, other = (pos, neg) if like else (neg, pos)
+    if sel in other:
+        other.remove(sel)
+    if sel in tgt:
+        tgt.remove(sel)
+    else:
+        tgt.append(sel)
+    pos, neg = (tgt, other) if like else (other, tgt)
+    return fb_items(pos, neg), pos, neg, fb_note(pos, neg)
+
+
+def fb_gallery_select(pos, neg, evt: gr.SelectData):
+    """Bấm vào 1 ảnh trong hàng 👍/👎 -> gỡ ảnh đó ra (sửa lỗi bấm nhầm)."""
+    if evt.index is None:
+        return gr.update(), pos, neg, fb_note(pos, neg)
+    pos, neg = list(pos or []), list(neg or [])
+    i = evt.index
+    if i < len(pos):
+        pos.pop(i)
+    elif i - len(pos) < len(neg):
+        neg.pop(i - len(pos))
+    return fb_items(pos, neg), pos, neg, fb_note(pos, neg)
+
+
+def fb_clear():
+    return [], [], [], fb_note([], [])
+
+
+def append_hint(vi, hint):
+    """Ô '➕ Gợi ý mới': dán câu BTC vừa lộ thêm -> nối vào câu đang gõ (đề thi lộ dần qua 6 mốc, 0/50/…/250s)."""
+    hint = (hint or "").strip()
+    if not hint:
+        return gr.update(), ""
+    vi = (vi or "").strip()
+    return (f"{vi} {hint}".strip() if vi else hint), ""
+
+
+def jump_extent(sel, vi, en, margin, which):
+    """Nhảy tới ảnh ĐẦU / CUỐI của đoạn liền kề còn khớp truy vấn (hoặc còn giống ảnh đang chọn nếu chưa gõ gì):
+    'ảnh đầu tiên trên bàn trà', 'tấm cuối cùng còn đĩa cheese'."""
+    if sel is None:
+        return [gr.update()] * N_SEL
+    vi, en = (vi or "").strip(), (en or "").strip()
+    if vi or en:
+        _, _, en_use = _prep(vi, en, False)
+        sc, basis = ENGINE.text_scores(vi, en_use, True), "truy vấn"
+    else:
+        sc, basis = ENGINE.image_scores(sel), "ảnh đang chọn"
+    first, last = ENGINE.extent(sc, sel, float(margin or 1.0))
+    row = first if which == "start" else last
+    out = list(select_row(row))
+    n_run = int(ENGINE.pos_in_video[last] - ENGINE.pos_in_video[first]) + 1
+    out[2] = (info_md(row) + f"\n\n↔ Đoạn còn khớp {basis} (độ rộng {float(margin or 1.0):g}): "
+              f"**{ENGINE.meta.stem.iat[first]} → {ENGINE.meta.stem.iat[last]}** ({n_run} ảnh) — "
+              f"đang ở {'ĐẦU' if which == 'start' else 'CUỐI'} đoạn. Không khớp ý? Chỉnh 'Độ rộng đoạn khớp' rồi bấm lại.")
+    return tuple(out)
+
+
+# phím ← → (Shift = ±10) bấm hộ các nút tua, L/K bấm hộ 👍/👎 — chỉ khi con trỏ không nằm trong ô nhập chữ
+NAV_KEYS_JS = """() => {
+  if (window.__navKeys) return; window.__navKeys = true;
+  document.addEventListener('keydown', (e) => {
+    const t = e.target, tag = (t && t.tagName || '').toLowerCase();
+    if (tag === 'textarea' || (tag === 'input' && t.type !== 'checkbox') || (t && t.isContentEditable)) return;
+    let id = null;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      const d = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1);
+      id = 'nav_' + (d > 0 ? 'p' : 'm') + Math.abs(d);
+    } else if (e.key === 'l' || e.key === 'L') { id = 'fb_like'; }
+    else if (e.key === 'k' || e.key === 'K') { id = 'fb_dislike'; }
+    else { return; }
+    const b = document.getElementById(id);
+    if (b && b.offsetParent !== null) { e.preventDefault(); b.click(); }
+  });
+}"""
 
 
 # -------------------------------------------------------------------- DRES
@@ -339,6 +556,11 @@ def refresh_evals():
         return gr.update(choices=choices, value=val), f"Đã kết nối DRES: {len(choices)} evaluation"
     except Exception as e:
         return gr.update(), f"⚠️ Lỗi DRES: {e}"
+
+
+def perm_banner(allowed):
+    return ("" if allowed else "🔒 **Máy này CHỈ XEM** — chưa bật quyền nộp. Chỉ máy của người nộp bài tick "
+            "'🔓 Tôi là người nộp bài' (các nút 📤 sẽ không gửi gì).")
 
 
 def task_info(eval_id):
@@ -471,7 +693,7 @@ def _members_view(mem, attr):
 def p_gallery_select(mode, items, attr_text, evt: gr.SelectData):
     keep = [gr.update()] * 2
     if not items or evt.index is None:
-        return keep + [gr.update()] * 8
+        return keep + [gr.update()] * (3 + N_SEL)
     it = items[evt.index]
     attr = _attr(attr_text)[0] if (attr_text or "").strip() else None
     if mode == "clusters":
@@ -484,7 +706,7 @@ def p_gallery_select(mode, items, attr_text, evt: gr.SelectData):
 
 def p_table_select(mode, items, attr_text, evt: gr.SelectData):
     if mode != "clusters" or not items or evt.index is None:
-        return [gr.update()] * 10
+        return [gr.update()] * (5 + N_SEL)
     i = evt.index[0] if isinstance(evt.index, (list, tuple)) else evt.index
     attr = _attr(attr_text)[0] if (attr_text or "").strip() else None
     return _members_view(items[i], attr)
@@ -492,7 +714,7 @@ def p_table_select(mode, items, attr_text, evt: gr.SelectData):
 
 def p_member_select(mem, evt: gr.SelectData):
     if not mem or evt.index is None:
-        return [gr.update()] * 8
+        return [gr.update()] * (3 + N_SEL)
     return list(_p_select(int(mem[evt.index])))
 
 
@@ -1021,6 +1243,8 @@ with gr.Blocks(title="DRES Search") as demo:
     p_items = gr.State([])
     p_mem = gr.State([])
     p_sel = gr.State(None)
+    fb_pos = gr.State([])
+    fb_neg = gr.State([])
 
     # ---- thanh trên: kết nối + lấy câu hỏi + quyền nộp
     with gr.Row(equal_height=True):
@@ -1029,6 +1253,7 @@ with gr.Blocks(title="DRES Search") as demo:
         btn_fetch = gr.Button("📥 Lấy câu hỏi + Tìm", variant="primary", scale=1)
         allow_sub = gr.Checkbox(label="🔓 Tôi là người nộp bài của team", scale=1,
                                 value=bool(CFG["submission"].get("allow_submit_default", False)))
+    perm_md = gr.Markdown()
     task_md = gr.Markdown("…")
 
     with gr.Tabs() as tabs:
@@ -1036,8 +1261,17 @@ with gr.Blocks(title="DRES Search") as demo:
         with gr.Tab("🔎 KIS — tìm ảnh", id="kis"):
             with gr.Row():
                 with gr.Column(scale=3):
-                    q_vi = gr.Textbox(label="Mô tả (tiếng Việt) — Enter để tìm", lines=2)
+                    q_vi = gr.Textbox(label="Mô tả (tiếng Việt) — Shift+Enter hoặc bấm 🔎 Tìm", lines=2)
                     q_en = gr.Textbox(label="Câu tiếng Anh (tự dịch — sửa rồi bấm 'Tìm bằng câu EN')", lines=1)
+                    with gr.Row(equal_height=True):
+                        q_hint_new = gr.Textbox(label="➕ Gợi ý MỚI vừa lộ (dán rồi Enter — tự nối vào câu trên và tìm lại)",
+                                               scale=4)
+                        btn_append_hint = gr.Button("➕ Nối & Tìm", scale=1)
+                    with gr.Row(equal_height=True):
+                        use_hours = gr.Checkbox(label="🕒 Tự đọc giờ từ câu (vd 'buổi tối', '3h chiều')", value=True,
+                                                scale=2)
+                        f_people = gr.Textbox(label="👤 Số người trong ảnh (vd 10 · 8-12 · ≥8)", scale=2,
+                                              placeholder="để trống = không lọc")
                     with gr.Row():
                         btn_search = gr.Button("🔎 Tìm", variant="primary")
                         btn_search_en = gr.Button("🔎 Tìm bằng câu EN")
@@ -1071,9 +1305,28 @@ with gr.Blocks(title="DRES Search") as demo:
                             btn_rr = gr.Button("✅ Kiểm chứng", scale=1)
                             rr_auto = gr.Checkbox(label="Tự kiểm chứng sau mỗi lần tìm", value=False, scale=1)
                     status = gr.Markdown()
-                    gallery = gr.Gallery(label="Kết quả", columns=6, height=720, allow_preview=False)
+                    gallery = gr.Gallery(label="Kết quả", columns=6, height=720, allow_preview=False, interactive=False)
                 with gr.Column(scale=2):
                     big = gr.Image(label="Ảnh đang chọn", type="filepath", height=360)
+                    scrub = gr.Slider(0, 1, value=0, step=1, label="Tua trong giờ (chọn ảnh trước) · phím ← → = ±1 ảnh, "
+                                                                   "Shift+← → = ±10 · L = 👍 · K = 👎")
+                    with gr.Row(equal_height=False):
+                        btn_like = gr.Button("👍 Đúng cảnh (L)", size="sm", elem_id="fb_like")
+                        btn_dislike = gr.Button("👎 Không phải (K)", size="sm", elem_id="fb_dislike")
+                        btn_fb_clear = gr.Button("🗑️ Xoá hết", size="sm", min_width=80)
+                    fb_note_md = gr.Markdown(fb_note([], []))
+                    fb_gallery = gr.Gallery(label="Đã 👍/👎 (bấm ảnh để gỡ ra) — cộng vào lần 🔎 Tìm tiếp theo",
+                                            columns=6, height=110, allow_preview=False, visible=True)
+                    with gr.Row(equal_height=False):
+                        nav_btns = [(gr.Button(t, size="sm", min_width=40,
+                                               elem_id=f"nav_{'p' if d > 0 else 'm'}{abs(d)}"), d) for t, d in
+                                    (("−30", -30), ("−10", -10), ("−3", -3), ("−1", -1),
+                                     ("+1", 1), ("+3", 3), ("+10", 10), ("+30", 30))]
+                    with gr.Row(equal_height=False):
+                        btn_start = gr.Button("↤ Đầu đoạn khớp", size="sm", min_width=120)
+                        btn_end = gr.Button("Cuối đoạn khớp ↦", size="sm", min_width=120)
+                    ext_margin = gr.Slider(0.3, 3.0, value=1.0, step=0.1,
+                                           label="Độ rộng đoạn khớp (nhỏ = chỉ các ảnh rất giống, lớn = đoạn dài hơn)")
                     info = gr.Markdown()
                     with gr.Row():
                         btn_sim = gr.Button("🧲 Tìm ảnh giống")
@@ -1203,8 +1456,9 @@ with gr.Blocks(title="DRES Search") as demo:
         log = gr.Textbox(label="Nhật ký nộp bài", lines=8)
 
     first_line = lambda l: (l or "").split("\n")[0]  # noqa: E731
-    sel_outputs = [sel_state, big, info, nb_gallery, nb_state]
-    search_inputs = [q_vi, q_en, q_next, max_gap, f_video, f_batch, topk, split, dedup, gap]
+    sel_outputs = [sel_state, big, info, nb_gallery, nb_state, scrub]
+    search_inputs = [q_vi, q_en, q_next, max_gap, f_video, f_batch, topk, split, dedup, gap, use_hours, f_people,
+                     fb_pos, fb_neg]
     search_outputs = [q_en, gallery, rows_state, status]
     rr_inputs = [rows_state, q_vi, q_en, rr_n, gallery, q_next]
     rr_outputs = [gallery, rows_state, status]
@@ -1217,11 +1471,32 @@ with gr.Blocks(title="DRES Search") as demo:
     btn_rr.click(do_rerank, rr_inputs, rr_outputs)
     gallery.select(on_select, [rows_state], sel_outputs)
     nb_gallery.select(on_select, [nb_state], sel_outputs)
+    for b, d in nav_btns:
+        b.click(lambda sel, d=d: nav(sel, d), [sel_state], sel_outputs)
+    scrub.release(scrub_to, [sel_state, scrub], sel_outputs)
+    btn_start.click(lambda *a: jump_extent(*a, "start"), [sel_state, q_vi, q_en, ext_margin], sel_outputs)
+    btn_end.click(lambda *a: jump_extent(*a, "end"), [sel_state, q_vi, q_en, ext_margin], sel_outputs)
     btn_sim.click(do_similar, [sel_state, f_video, f_batch, topk, dedup, gap], [gallery, rows_state, status])
     btn_browse.click(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
     b_hour.change(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
+    # ---- phản hồi 👍/👎 + ô "➕ Gợi ý mới"
+    fb_outputs = [fb_gallery, fb_pos, fb_neg, fb_note_md]
+    btn_like.click(lambda *a: fb_toggle(*a, True), [sel_state, fb_pos, fb_neg], fb_outputs)
+    btn_dislike.click(lambda *a: fb_toggle(*a, False), [sel_state, fb_pos, fb_neg], fb_outputs)
+    fb_gallery.select(fb_gallery_select, [fb_pos, fb_neg], fb_outputs)
+    btn_fb_clear.click(fb_clear, None, fb_outputs)
+    btn_append_hint.click(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
+        lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+    q_hint_new.submit(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
+        lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
     btn_kis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log, rows_state], [log]).then(
         lambda l: (False, first_line(l)), [log], [override, kis_res])
+    demo.load(None, None, None, js=NAV_KEYS_JS)
+    allow_sub.change(perm_banner, [allow_sub], [perm_md])
+    demo.load(perm_banner, [allow_sub], [perm_md])
+    demo.load(refresh_evals, None, [eval_dd, task_md]).then(task_info, [eval_dd], [task_md])
     btn_refresh.click(refresh_evals, None, [eval_dd, task_md]).then(task_info, [eval_dd], [task_md])
     eval_dd.change(task_info, [eval_dd], [task_md])
 

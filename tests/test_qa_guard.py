@@ -97,3 +97,14 @@ def test_other_task_is_not_affected(tmp_path):
     (tmp_path / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     g2, c2 = _guard(tmp_path, verdict="WRONG", code=200)
     assert g2.submit("e", {"text": "ba"}, "qa", allowed=True)[0]
+
+
+def test_different_answer_while_previous_pending_is_warned(tmp_path):
+    g, c = _guard(tmp_path)                       # INDETERMINATE = đang chờ trọng tài
+    assert g.submit("e", {"text": "3"}, "qa", allowed=True)[0]
+    ok, msg = g.submit("e", {"text": "7"}, "qa", allowed=True)
+    assert not ok and "chờ trọng tài" in msg and len(c.sent) == 1
+    assert g.submit("e", {"text": "7"}, "qa", allowed=True, override=True)[0] and len(c.sent) == 2
+    g.rows[0]["ts"] = "2000-01-01 00:00:00"       # bài cũ đã quá 90 s -> không còn coi là đang chờ
+    g.rows[1]["ts"] = "2000-01-01 00:00:00"
+    assert g.submit("e", {"text": "9"}, "qa", allowed=True)[0]
