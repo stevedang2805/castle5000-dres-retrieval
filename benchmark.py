@@ -22,9 +22,59 @@ import pandas as pd
 
 from src import translate as tr
 from src.config import load_config
-from src.search import SearchEngine, add_person_scores
+from src.search import SearchEngine, add_count_prior, add_person_scores, load_person_counts
+from src.timehint import mentioned_count, parse_hours
 
 KS = (1, 5, 10, 20, 30)
+
+
+class CachedEnc:
+    """Bộ mã hoá giả khi chạy bằng --text-cache: mọi câu đã có vector trong cache; câu lạ -> báo chạy lại trên Colab."""
+
+    def encode_text(self, texts):
+        raise KeyError(f"câu chưa có trong text-cache: {texts[0][:70]!r} — chạy lại benchmark.py với --save-text-cache "
+                       f"trên Colab (cùng bộ câu hỏi / cùng --bench)")
+
+
+def save_text_cache(eng, path, translations: dict | None = None) -> None:
+    """Lưu vector câu của mọi model (đã mã hoá trong lần chạy này) + bản dịch -> .npz (gộp với file cũ nếu có).
+    Mang file về máy cá nhân: --text-cache chạy lại mọi biến thể trong vài giây, không cần tải model chữ."""
+    path = Path(path)
+    store = {m["key"]: dict(zip(*_read_cache(path, m["key"]))) for m in eng.models}
+    trans = _read_translations(path)
+    for m in eng.models:
+        store[m["key"]].update({t: v for t, v in m.get("_tcache", {}).items()})
+    trans.update(translations or {})
+    arrays = {"translations": np.array([json.dumps(trans, ensure_ascii=False)])}
+    for k, d in store.items():
+        arrays[f"{k}__texts"] = np.array(list(d), dtype=str)
+        arrays[f"{k}__vecs"] = np.stack(list(d.values())).astype(np.float32) if d else np.zeros((0, 1), np.float32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, **arrays)
+    print(f"[text-cache] đã ghi {path}: " + ", ".join(f"{k} {len(d)} câu" for k, d in store.items()))
+
+
+def _read_cache(path: Path, key: str):
+    if not Path(path).exists():
+        return [], []
+    z = np.load(path, allow_pickle=False)
+    return (list(z[f"{key}__texts"]), list(z[f"{key}__vecs"])) if f"{key}__texts" in z.files else ([], [])
+
+
+def _read_translations(path: Path) -> dict:
+    if not Path(path).exists():
+        return {}
+    return json.loads(str(np.load(path, allow_pickle=False)["translations"][0]))
+
+
+def load_text_cache(eng, path) -> dict:
+    """Nạp vector câu từ file --save-text-cache vào engine (chạy được khi KHÔNG có model chữ) -> trả bản dịch đã lưu."""
+    for m in eng.models:
+        texts, vecs = _read_cache(Path(path), m["key"])
+        m["_tcache"] = dict(zip(texts, vecs))
+        m["enc"] = CachedEnc()
+        print(f"[text-cache] model '{m['key']}': {len(texts)} câu")
+    return _read_translations(Path(path))
 
 
 def first_hit_rank(ranked_rows, targets: set, stems) -> int | None:
@@ -52,13 +102,19 @@ def main():
                     help="file snapshot cũ: in câu nào tốt lên / tệ đi so với lần đó")
     ap.add_argument("--vlm-rerank", type=int, default=0,
                     help="N > 0: đo thêm 'GỐC + kiểm chứng VLM top-N sự kiện' (cần GPU, chậm)")
+    ap.add_argument("--save-text-cache", default=None, metavar="FILE.npz",
+                    help="ghi vector mọi câu đã mã hoá + bản dịch ra file (chạy trên Colab) để đo lại ở máy khác không cần model")
+    ap.add_argument("--text-cache", default=None, metavar="FILE.npz",
+                    help="đọc file trên thay vì nạp model chữ (không cần tải model; câu lạ -> báo lỗi)")
     ap.add_argument("--chain", default=None,
                     help="bộ câu chuỗi 'A rồi B' (vd bench/chain_set.jsonl): đo ATLAS so với chỉ tìm sự kiện cuối")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
     tr.BACKEND = cfg.get("translate_backend", "auto")
-    eng = SearchEngine(cfg)
+    tr.OFFLINE_MODEL = cfg.get("translate_offline_model") or tr.OFFLINE_MODEL
+    eng = SearchEngine(cfg, load_text_models=not args.text_cache)
+    cached_tr = load_text_cache(eng, args.text_cache) if args.text_cache else {}
     stems = eng.meta.stem.to_numpy()
     qs = [json.loads(l) for l in open(args.bench, encoding="utf-8") if l.strip()]
     keys = [m["key"] for m in eng.models]
@@ -73,7 +129,7 @@ def main():
     if cfg.get("translate"):
         for q in qs:
             t0 = time.time()
-            en, src = tr.translate(q["vi"])
+            en, src = (cached_tr[q["vi"]], "cache") if q["vi"] in cached_tr else tr.translate(q["vi"])
             t_tr.append(time.time() - t0)
             auto_en[q["id"]] = en if src != "lỗi" else ""
             src_count[src] = src_count.get(src, 0) + 1
@@ -89,7 +145,9 @@ def main():
             print("[benchmark] không nạp được chỉ mục người -> bỏ biến thể '+ người':", e)
     base = dict(lang="en_auto" if auto_en and any(auto_en.values()) else "en_manual",
                 weights=None, fusion=None, split=True, query_mode=None,
-                person=float(cfg.get("search", {}).get("person_weight", 0) or 0))
+                person=float(cfg.get("search", {}).get("person_weight", 0) or 0), hour=None, tile=None,
+                prf=None, prf_k=None, smooth=None, smooth_w=None, count=0.0)
+    pcounts = load_person_counts(cfg["index_dir"], eng.N)
     variants = [("GỐC (config)", {})]
     for k in keys:
         variants.append((f"chỉ {k}", {"weights": {kk: (1.0 if kk == k else 0.0) for kk in keys}}))
@@ -99,6 +157,18 @@ def main():
         variants.append(("rrf", {"fusion": "rrf"}))
     variants += [("chỉ câu VI", {"lang": "vi"}), ("VI + EN dịch tay", {"lang": "en_manual"}),
                  ("không tách câu", {"split": False}), ("query_mode multi", {"query_mode": "multi"})]
+    if any(parse_hours(q["vi"])[0] for q in qs):  # giờ đọc từ câu gợi ý (src/timehint.py)
+        variants += [("+ giờ gợi ý: lọc", {"hour": "filter"}), ("+ giờ gợi ý: +1.0", {"hour": 1.0}),
+                     ("+ giờ gợi ý: +2.0", {"hour": 2.0})]
+    if eng.has_tiles:  # chỉ mục theo ô ảnh (build_tiles.py) — đồ vật nhỏ
+        variants += [(f"+ ô ảnh x{w}", {"tile": w}) for w in (0.5, 1.0, 2.0)]
+        variants.append(("+ ô ảnh x1.0 + giờ +1.0", {"tile": 1.0, "hour": 1.0}))
+    # --- bước sau điểm chữ (src/search.py refine): PRF tự động, làm mượt thời gian, ưu tiên số người
+    variants += [(f"+ PRF k={k} x{w}", {"prf": w, "prf_k": k}) for k, w in ((3, 1.0), (5, 0.5), (5, 1.0), (5, 2.0), (10, 1.0))]
+    variants += [(f"+ mượt ±{w} γ={g}", {"smooth": g, "smooth_w": w}) for w, g in ((1, 0.5), (2, 0.3), (2, 0.5), (2, 0.7), (3, 0.5))]
+    if pcounts is not None and any((mentioned_count(q["vi"]) or 0) >= 4 for q in qs):
+        variants += [(f"+ số người (n>=4) +{w}", {"count": w}) for w in (1.0, 2.0)]
+    variants.append(("+ PRF k=5 x1 + mượt ±2 γ=0.5", {"prf": 1.0, "prf_k": 5, "smooth": 0.5, "smooth_w": 2}))
     if auto_en and base["lang"] != "en_auto":
         variants.append(("VI + EN dịch tự động", {"lang": "en_auto"}))
     if people is not None:  # cộng điểm "người khớp mô tả nhất trong ảnh" (search.person_weight)
@@ -113,9 +183,13 @@ def main():
             en = {"vi": "", "en_manual": q["en"], "en_auto": auto_en.get(q["id"], "")}[v["lang"]]
             mask = eng.mask("", q.get("batch", ""))
             t0 = time.time()
-            s = eng.text_scores(q["vi"], en, v["split"], v["fusion"], v["weights"], v["query_mode"])
+            s = eng.text_scores(q["vi"], en, v["split"], v["fusion"], v["weights"], v["query_mode"], v["tile"])
             if v["person"] and people is not None:
                 s = add_person_scores(s, people.frame_scores(q["vi"], en, eng.N), v["person"])
+            s, mask = eng.apply_hours(s, mask, parse_hours(q["vi"])[0], v["hour"])
+            if v["count"]:
+                s = add_count_prior(s, pcounts, mentioned_count(q["vi"]), v["count"])
+            s = eng.refine(s, mask, v["prf"], v["prf_k"], v["smooth"], v["smooth_w"], args.gap)
             lat.append(time.time() - t0)
             tg = set(q["targets"])
             ranked = [r for r, _ in eng.topk(s, 300, mask)]
@@ -132,6 +206,12 @@ def main():
                **{f"sk-không-gom {k}": v_ for k, v_ in summarize(evp_r).items()},
                **{f"sự kiện {k}": v_ for k, v_ in summarize(ev_r).items()},
                "ms/truy vấn": np.mean(lat) * 1000}
+        lv = [q["id"].rsplit("_", 1)[-1] for q in qs]  # bộ kis_official: id KIS01_h3 -> mốc gợi ý h3
+        if all(x[:1] == "h" and x[1:].isdigit() for x in lv):
+            for h in sorted(set(lv), key=lambda x: int(x[1:])):
+                rr = [r for r, x in zip(img_r, lv) if x == h]  # mức ẢNH = đúng luật DRES (chỉ ảnh BTC liệt kê)
+                row[f"ảnh R@10 {h}"] = float(np.mean([r is not None and r <= 10 for r in rr]))
+                row[f"ảnh MRR {h}"] = float(np.mean([1.0 / r if r else 0.0 for r in rr]))
         row["hạng ảnh từng câu"] = " ".join(str(r) if r else "-" for r in img_r)
         rows.append(row)
         print(f"{name:<22} ẢNH R@1 {row['ảnh R@1']:.2f} R@5 {row['ảnh R@5']:.2f} R@10 {row['ảnh R@10']:.2f} "
@@ -139,6 +219,8 @@ def main():
               f"{row['sk-không-gom R@5']:.2f}/{row['sự kiện R@5']:.2f} R@10 {row['sk-không-gom R@10']:.2f}/"
               f"{row['sự kiện R@10']:.2f} MRR {row['sk-không-gom MRR']:.3f}/{row['sự kiện MRR']:.3f} | "
               f"{row['ms/truy vấn']:.0f} ms | hạng: {row['hạng ảnh từng câu']}")
+    if args.save_text_cache:
+        save_text_cache(eng, args.save_text_cache, {q["vi"]: auto_en[q["id"]] for q in qs if auto_en.get(q["id"])})
     if args.vlm_rerank > 0:
         rows.append(_vlm_rerank_row(cfg, eng, qs, snap, stems, args.vlm_rerank, args.gap))
     df = pd.DataFrame(rows)

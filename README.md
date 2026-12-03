@@ -79,10 +79,26 @@ báo READY cho DRES để không làm kẹt task), điền vào CẢ tab KIS l�
 và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọn *Bỏ qua cảnh báo* nằm trong mục 📜 cuối trang.
 
 ### Tab 🔎 KIS — tìm ảnh
-1. Gõ mô tả tiếng Việt → Enter (hoặc sửa câu EN rồi *Tìm bằng câu EN*). Kết quả **gom theo sự kiện**: ảnh cùng giờ
+1. Gõ mô tả tiếng Việt → Shift+Enter / **🔎 Tìm** (hoặc sửa câu EN rồi *Tìm bằng câu EN*). Kết quả **gom theo sự kiện**: ảnh cùng giờ
    cách nhau ≤ 30 frame chỉ hiện ảnh điểm cao nhất, `(+n)` = số ảnh được gộp (luật KIS: ảnh nào trong sự kiện cũng đúng).
+   Ảnh hạng 1 giữ nguyên qua ≥2 lần tìm liên tiếp → thanh trạng thái hiện **⭐ Ổn định**, gợi ý cân nhắc nộp sớm.
+   Lộ thêm chi tiết đề (gợi ý h2, h3…) → gõ vào ô **➕ Gợi ý MỚI vừa lộ** rồi Enter: tự nối vào câu đang gõ và tìm lại ngay,
+   không phải gõ lại từ đầu.
 2. *Nâng cao*: sự kiện xảy ra SAU đó, lọc giờ/batch, tắt gom sự kiện, số kết quả, **✅ Kiểm chứng bằng VLM** top-N.
 3. Click ảnh → ảnh lớn + frame lân cận. **🧲 Tìm ảnh giống** · **📤 Nộp KIS (ảnh này)**.
+   **👍 Đúng cảnh (L) / 👎 Không phải (K)**: đánh dấu ảnh đang chọn (gallery hoặc frame lân cận) là đúng/sai cảnh —
+   lần **🔎 Tìm tiếp theo** sẽ tự cộng/trừ điểm các ảnh đã đánh dấu (đo trên đề thi thật: 1 lần 👍 ảnh cùng cảnh giúp
+   top-5 36% → 52%, `docs/ket_qua_ablation.md`). Bấm lại để bỏ đánh dấu, bấm ảnh trong khung **Đã 👍/👎** để gỡ ra,
+   **🗑️ Xoá hết** để làm lại từ đầu. Tắt bằng `search.feedback_weight: 0` trong `config.yaml` nếu không muốn dùng.
+   **Tua frame** (sau buổi thi 1/12: lúc thi chỉ xem được ±12 ảnh quanh ảnh chọn nên không với tới cảnh trước/sau):
+   thanh **Tua trong giờ** (kéo rồi thả), nút **−30 −10 −3 −1 +1 +3 +10 +30** (đi theo thứ tự thời gian trong giờ),
+   **↤ Đầu đoạn khớp / Cuối đoạn khớp ↦** nhảy tới ảnh đầu/cuối của đoạn liền kề còn khớp truy vấn (hoặc còn giống ảnh
+   đang chọn nếu chưa gõ gì); *Độ rộng đoạn khớp* nhỏ → đoạn ngắn lại. Hợp với đề kiểu "ảnh đầu tiên … / cuối cùng …".
+   Phím tắt (khi con trỏ không ở ô nhập chữ): **← →** = ±1 ảnh, **Shift + ← →** = ±10 ảnh, **L** = 👍, **K** = 👎.
+   **🕒 Tự đọc giờ từ câu** ('buổi tối', '3h chiều', 'sau bữa trưa') → ưu tiên ảnh trong các giờ đó (`search.hour_hint`:
+   số = cộng điểm · `filter` = chỉ giữ giờ đó · 0 = tắt); thanh trạng thái hiện giờ đã đọc. **👤 Số người** (vd `10`,
+   `8-12`, `≥8`) lọc theo số người YOLO đếm (cần cell 4b); chú thích dưới mỗi ảnh có `· N👤`; câu có 'Có 10 người' mà
+   chưa lọc → app gợi ý khoảng nên thử (máy đếm hay thiếu ở cảnh đông).
 4. **🕒 Duyệt theo giờ** (khi tìm bằng chữ không ra): chọn giờ → xem cả giờ theo thứ tự thời gian, mỗi ~30 frame 1 ảnh,
    mặc định bỏ ảnh không có người (cần cell 4b). Không phụ thuộc model — chắc chắn dùng được.
 
@@ -104,6 +120,8 @@ mạng** (server có thể đã nhận — xem Viewer rồi mới tick *Bỏ qua
 **QA cùng nghĩa** (`src/qa_match.py`): trọng tài chấm theo nghĩa, nên `3` / `ba` / `3 người` / `three`,
 `đỏ` / `red`, `có` / `yes` bị coi là 1 đáp án. Bài cùng nghĩa đã bị chấm WRONG → **chặn cứng**; đang chờ chấm
 → chặn, chỉ nộp được khi tick *Bỏ qua cảnh báo*. Không bỏ dấu khi so (`bà` ≠ `ba`), `xanh` một mình không quy đổi.
+Gửi thêm đáp án **khác** trong 90 giây khi bài trước còn ⏳ → cảnh báo (dễ thành 2 bài sai); chưa tick 🔓 thì đầu trang
+hiện biểu ngữ "CHỈ XEM". Mở app là tự kết nối DRES và chọn evaluation ACTIVE.
 
 ## 4b. Benchmark & khám phá dữ liệu (chọn cấu hình bằng số đo, không đoán)
 
@@ -158,12 +176,22 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
   tạm tắt ở chế độ chuỗi.
 - Lọc theo video khi đã biết chắc video (ô *Chỉ tìm trong video*).
 
-## Hướng cải tiến (khi còn thời gian)
+## Hướng cải tiến
 
-1. **Caption bằng VLM cho cả 5000 ảnh** (chạy 1 lần trên Colab, ~1–2 giờ với Qwen2.5-VL-3B) → tìm BM25 trên caption,
-   gộp điểm với CLIP. Giúp với câu hỏi chi tiết (màu áo từng người, đồ vật nhỏ).
-2. **Cắt người** (YOLO) rồi embed từng người → truy vấn "người mặc áo len xanh" khớp đúng vùng thay vì cả khung hình.
-3. Tinh chỉnh `weight` của 2 model trên vài truy vấn test đã biết đáp án.
+Đã đo + làm (xem `docs/ket_qua_ablation.md`, `docs/de_xuat_nang_cap.md`): trọng số `tile/hour/count` chọn bằng
+`bench/ablation.py` (MRR 0.245→0.333, R@10 32%→41% trên đề thi thật), 👍/👎 phản hồi của người dùng (top-5 36%→52%,
+mục 1 README) + "➕ Gợi ý mới" / "⭐ Ổn định" / phím tắt L-K (mục 6 đề xuất). PRF tự động và làm mượt thời gian đã đo
+nhưng **làm tệ hơn** nên để tắt (`prf_weight: 0`, `smooth_gamma: 0`).
+
+Còn lại, xem chi tiết (cơ chế, cách đo, công sức) trong `docs/de_xuat_nang_cap.md`:
+2. Dịch Việt → Anh tốt hơn (Google không gọi được từ Colab, rơi về `opus-mt-vi-en` yếu hơn cho cả 120 câu benchmark).
+3. Đo kiểm chứng bằng VLM (Qwen2.5-VL) top-10 — code đã có (`do_rerank`), chưa đo trên đề thi thật.
+4. Đo tìm chuỗi "A rồi B" (ATLAS, `src/chain.py`) bằng model thật — mới đo được logic DP, chưa đo trên dữ liệu ảnh.
+5. Hoàn tất đếm người lại (det_v2) cho toàn bộ dữ liệu.
+7. Ô ảnh nhỏ hơn (lưới 3×3 hoặc 2 tỉ lệ) — xem rõ đồ vật nhỏ hơn khi lướt kết quả.
+8. Thêm model thứ 3 đa ngôn ngữ (MetaCLIP 2 worldwide / Perception Encoder) vào z-score fusion.
+
+Kế hoạch: #2–#5 đo gộp 1 lượt trên Colab (~60 phút) rồi chạy lại `bench/ablation.py` để chốt cấu hình cuối.
 
 ## Cấu trúc
 
@@ -171,6 +199,7 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
 config.yaml            cấu hình data / model / DRES / định dạng nộp
 build_index.py         mã hoá ảnh -> index/emb/<model>/part_*.npy + index/meta.csv
 build_people.py        phát hiện người (YOLO) -> index/people/
+build_tiles.py         mã hoá 8 ô ảnh/ảnh (vật nhỏ: chai nước cam…) -> index/tiles/<model>/ (Colab cell 4c)
 app.py                 giao diện Gradio
 submit.py              nộp bài / thử định dạng từ dòng lệnh (qua lớp bảo vệ, --force để bỏ qua cảnh báo)
 benchmark.py           đo R@K / MRR / mức sự kiện trên bộ test có đáp án
@@ -186,7 +215,10 @@ colab_build_index.ipynb
 src/encoders.py        open_clip wrapper
 src/search.py          tìm kiếm, gộp điểm, truy vấn thời gian, frame lân cận
 src/dres.py            client DRES API v2 + Formatter
-src/translate.py       dịch VI->EN (Google, dự phòng opus-mt-vi-en offline)
+src/translate.py       dịch VI->EN (bảng thuật ngữ dữ liệu + Google, dự phòng opus-mt-vi-en offline, loại bản dịch hỏng)
+src/timehint.py        đọc giờ ('buổi tối', '3h chiều') và số người ('8-12', '≥8') từ chữ
+bench/dres_export.py   phân tích file evaluation xuất từ DRES: bảng điểm 16 đội, nhật ký vs đáp án, điểm bị mất
+bench/replay_log.py    chạy lại các câu đã gõ lúc thi trên hệ thống mới -> ảnh đúng lên hạng mấy
 src/vlm.py             trợ lý QA (Qwen2.5-VL)
 src/people.py          chỉ mục người: tìm, người giống, gom nhóm đếm người
 ```
