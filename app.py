@@ -23,7 +23,7 @@ from src import translate as tr
 from src.config import load_config
 from src.dres import DRESClient, Formatter
 from src.search import SearchEngine, add_count_prior, add_person_scores
-from src.timehint import hour_label, mentioned_count, parse_count_range, parse_hours
+from src.timehint import day_part_choices, hour_label, hours_from_parts, mentioned_count, parse_count_range, parse_hours
 from src.vlm import _is_vietnamese as _is_vi
 
 ap = argparse.ArgumentParser()
@@ -217,10 +217,16 @@ def _events(vi: str, next_vi: str) -> tuple[list[str], list[str]]:
     return first, gaps
 
 
-def _hour_hint(vi: str, next_vi: str, use: bool):
+def _hour_hint(vi: str, next_vi: str, use: bool, day_parts=None):
     """Giờ đọc được từ câu (src/timehint.py) -> (danh sách giờ, cách dùng, ghi chú hiển thị).
     search.hour_hint trong config: số = cộng thêm bấy nhiêu điểm cho ảnh trong các giờ đó (mặc định 1.0),
-    'filter' = chỉ tìm trong các giờ đó, 0 = tắt. Lúc thi 16/25 lần nộp KIS sai là sai giờ và không ai dùng ô lọc giờ."""
+    'filter' = chỉ tìm trong các giờ đó, 0 = tắt. Lúc thi 16/25 lần nộp KIS sai là sai giờ và không ai dùng ô lọc giờ.
+    day_parts: buổi người dùng tự chọn (Sáng/Trưa/Chiều/Tối, chọn nhiều được) -> CHỈ tìm trong các giờ đó,
+    và thay cho giờ tự đọc từ câu (người đã chọn thì tin người)."""
+    picked = hours_from_parts(day_parts)
+    if picked:
+        names = ", ".join(str(p).split(" (")[0] for p in day_parts)
+        return picked, "filter", f" 🕒 Chỉ tìm trong buổi **{names}** (giờ {hour_label(picked)})."
     mode = CFG.get("search", {}).get("hour_hint", 1.0)
     if not use or not mode:
         return [], None, ""
@@ -233,9 +239,9 @@ def _hour_hint(vi: str, next_vi: str, use: bool):
 
 
 def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos, fb_neg,
-             retranslate):
+              day_parts, retranslate):
     out = _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos,
-                     fb_neg, retranslate)
+                     fb_neg, retranslate, day_parts)
     en_out, items, rows, status = out
     if rows:
         _LAST_SEARCH["ts"] = time.time()
@@ -249,7 +255,8 @@ def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, u
         _qlog({"kind": "search", "vi": (vi or "").strip(), "en": en_out, "next": (next_vi or "").strip(),
                "filter": {"videos": videos or "", "batches": batches or ""}, "dedup": bool(dedup),
                "retranslate": bool(retranslate), "top30": [ENGINE.meta.stem.iat[r] for r in rows[:30]],
-               "hours": _hour_hint((vi or en or "").strip(), (next_vi or "").strip(), use_hours)[0],
+               "hours": _hour_hint((vi or en or "").strip(), (next_vi or "").strip(), use_hours, day_parts)[0],
+               "day_parts": list(day_parts or []),
                "people": (people or "").strip(),
                "feedback": {"pos": len(fb_pos or []), "neg": len(fb_neg or [])}, "status": status[:300]})
     else:
@@ -258,7 +265,7 @@ def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, u
 
 
 def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, use_hours, people, fb_pos, fb_neg,
-               retranslate):
+               retranslate, day_parts=None):
     t0 = time.time()
     vi, en, next_vi = (vi or "").strip(), (en or "").strip(), (next_vi or "").strip()
     if not (vi or en):
@@ -267,7 +274,7 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
     pm, pnote = people_mask(people)
     if pm is not None:
         mask = pm if mask is None else (mask & pm)
-    hrs, hmode, hnote = _hour_hint(vi or en, next_vi, use_hours)  # chỉ gõ câu EN thì đọc giờ từ câu EN
+    hrs, hmode, hnote = _hour_hint(vi or en, next_vi, use_hours, day_parts)  # chỉ gõ câu EN thì đọc giờ từ câu EN
     n_say = mentioned_count(vi)
     if n_say and not (people or "").strip() and person_counts() is not None:
         pnote += (f" 💡 Câu nhắc {n_say} người → thử ô '👤 Số người' = {max(n_say - 3, 1)}-{n_say + 1} "
@@ -1267,6 +1274,9 @@ with gr.Blocks(title="DRES Search") as demo:
                         q_hint_new = gr.Textbox(label="➕ Gợi ý MỚI vừa lộ (dán rồi Enter — tự nối vào câu trên và tìm lại)",
                                                scale=4)
                         btn_append_hint = gr.Button("➕ Nối & Tìm", scale=1)
+                    day_parts = gr.CheckboxGroup(choices=day_part_choices(), value=[],
+                                                 label="🕒 Buổi trong ngày — chọn nhiều được; chọn thì CHỈ tìm trong "
+                                                       "các buổi đó, để trống = tự đọc giờ từ câu")
                     with gr.Row(equal_height=True):
                         use_hours = gr.Checkbox(label="🕒 Tự đọc giờ từ câu (vd 'buổi tối', '3h chiều')", value=True,
                                                 scale=2)
@@ -1458,7 +1468,7 @@ with gr.Blocks(title="DRES Search") as demo:
     first_line = lambda l: (l or "").split("\n")[0]  # noqa: E731
     sel_outputs = [sel_state, big, info, nb_gallery, nb_state, scrub]
     search_inputs = [q_vi, q_en, q_next, max_gap, f_video, f_batch, topk, split, dedup, gap, use_hours, f_people,
-                     fb_pos, fb_neg]
+                     fb_pos, fb_neg, day_parts]
     search_outputs = [q_en, gallery, rows_state, status]
     rr_inputs = [rows_state, q_vi, q_en, rr_n, gallery, q_next]
     rr_outputs = [gallery, rows_state, status]

@@ -69,6 +69,26 @@ def parse_hours(text: str) -> tuple[list[int], list[str]]:
     return sorted(hours), found
 
 
+# Buổi trong ngày cho ô chọn tay ở tab KIS — cùng khoảng giờ với _PHRASES (đọc tự động) để hai cách cho kết quả như nhau.
+DAY_PARTS: dict[str, tuple[int, int]] = {"Sáng": (8, 11), "Trưa": (11, 14), "Chiều": (13, 17), "Tối": (18, 20)}
+
+
+def day_part_choices() -> list[str]:
+    """Nhãn hiện trên giao diện: 'Sáng (08–11)', ..."""
+    return [f"{k} ({a:02d}–{b:02d})" for k, (a, b) in DAY_PARTS.items()]
+
+
+def hours_from_parts(parts) -> list[int]:
+    """['Sáng (08–11)', 'Tối'] -> [8, 9, 10, 11, 18, 19, 20]. Nhận cả nhãn có khoảng giờ lẫn tên buổi trơn; bỏ qua giá trị lạ."""
+    hours: set[int] = set()
+    for p in parts or []:
+        name = _nfc(str(p)).split("(")[0].strip()
+        for k, (a, b) in DAY_PARTS.items():
+            if _nfc(k) == name:
+                hours |= set(range(a, b + 1))
+    return sorted(hours)
+
+
 def hour_label(hours: list[int]) -> str:
     """[8, 9, 10, 11, 19, 20] -> '08–11, 19–20'."""
     if not hours:
