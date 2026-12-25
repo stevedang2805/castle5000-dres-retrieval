@@ -1,0 +1,25 @@
+Qwen3-VL-Embedding-2B — 24 câu chỉnh, 96 truy vấn kiểm (đề thi) | ảnh Qwen: {'arch': 'Qwen/Qwen3-VL-Embedding-2B', 'pretrained': 'hf', 'max_side': 960, 'impl': 'chính thức (Qwen3VLEmbedder)', 'n': 5000}
+Mã hoá câu bằng Qwen (cả câu VI + EN + các câu con): trung bình 8 ms/truy vấn
+
+1) Từng model riêng lẻ (chưa cộng ô ảnh / giờ / số người)
+  chỉ DFN (đã có: 0.213)                       CHỈNH MRR 0.446 | KIỂM MRR 0.213  R@1 0.19  R@10 0.26  R@30 0.31  sự kiện R@10 0.30 | MRR h1..h6: 0.14 / 0.21 / 0.21 / 0.22 / 0.26 / 0.24
+  chỉ SigLIP2                                  CHỈNH MRR 0.460 | KIỂM MRR 0.250  R@1 0.22  R@10 0.31  R@30 0.40  sự kiện R@10 0.36 | MRR h1..h6: 0.19 / 0.27 / 0.21 / 0.27 / 0.28 / 0.27
+  chỉ Qwen, câu vi                             CHỈNH MRR 0.539 | KIỂM MRR 0.249  R@1 0.18  R@10 0.40  R@30 0.51  sự kiện R@10 0.52 | MRR h1..h6: 0.15 / 0.25 / 0.25 / 0.25 / 0.31 / 0.28
+  chỉ Qwen, câu en                             CHỈNH MRR 0.468 | KIỂM MRR 0.266  R@1 0.21  R@10 0.39  R@30 0.46  sự kiện R@10 0.51 | MRR h1..h6: 0.15 / 0.26 / 0.30 / 0.29 / 0.31 / 0.28
+  chỉ Qwen, câu both                           CHỈNH MRR 0.539 | KIỂM MRR 0.255  R@1 0.19  R@10 0.41  R@30 0.50  sự kiện R@10 0.53 | MRR h1..h6: 0.16 / 0.26 / 0.26 / 0.25 / 0.32 / 0.27
+  -> ngôn ngữ câu cho Qwen chọn theo bộ CHỈNH: both
+
+2) Gộp model (như lúc thi, chưa cộng gì thêm)
+  SigLIP2 + DFN (lúc thi: 0.245)               CHỈNH MRR 0.459 | KIỂM MRR 0.245  R@1 0.21  R@10 0.32  R@30 0.40  sự kiện R@10 0.35 | MRR h1..h6: 0.25 / 0.27 / 0.22 / 0.22 / 0.25 / 0.25
+  SigLIP2 + Qwen (thay DFN)                    CHỈNH MRR 0.550 | KIỂM MRR 0.349  R@1 0.28  R@10 0.50  R@30 0.57  sự kiện R@10 0.60 | MRR h1..h6: 0.29 / 0.38 / 0.28 / 0.37 / 0.39 / 0.39
+  SigLIP2 + DFN + Qwen x1.5 (thêm model thứ 3) CHỈNH MRR 0.632 | KIỂM MRR 0.353  R@1 0.30  R@10 0.45  R@30 0.53  sự kiện R@10 0.54 | MRR h1..h6: 0.33 / 0.42 / 0.30 / 0.30 / 0.38 / 0.40
+
+3) Cấu hình chốt (ô ảnh 0.5 + giờ +2.0 + số người +1.0)
+  SigLIP2 + DFN (đã có: 0.353)                 CHỈNH MRR 0.632 | KIỂM MRR 0.348  R@1 0.30  R@10 0.42  R@30 0.52  sự kiện R@10 0.58 | MRR h1..h6: 0.23 / 0.37 / 0.30 / 0.31 / 0.39 / 0.48
+  SigLIP2 + Qwen (ô ảnh chỉ của SigLIP2)       CHỈNH MRR 0.621 | KIỂM MRR 0.404  R@1 0.38  R@10 0.46  R@30 0.55  sự kiện R@10 0.65 | MRR h1..h6: 0.27 / 0.41 / 0.36 / 0.41 / 0.46 / 0.51
+  SigLIP2 + DFN + Qwen x1.0                    CHỈNH MRR 0.670 | KIỂM MRR 0.386  R@1 0.33  R@10 0.47  R@30 0.55  sự kiện R@10 0.59 | MRR h1..h6: 0.26 / 0.39 / 0.36 / 0.37 / 0.42 / 0.51
+
+4) So từng truy vấn trên đề thi (hạng ảnh đúng, ngoài top-300 tính là 999)
+  Thay DFN bằng Qwen (chưa cộng gì): 44 truy vấn ảnh đúng lên hạng cao hơn, 14 truy vấn tụt hạng, 38 giữ nguyên
+  Thay DFN bằng Qwen (cấu hình chốt): 39 truy vấn ảnh đúng lên hạng cao hơn, 17 truy vấn tụt hạng, 40 giữ nguyên
+  Thêm Qwen làm model thứ 3 (cấu hình chốt): 37 truy vấn ảnh đúng lên hạng cao hơn, 12 truy vấn tụt hạng, 47 giữ nguyên

@@ -31,10 +31,23 @@ search:
   query_mode: avg           # avg = trung bình embedding các câu | multi = chấm từng câu rồi gộp z-score
   dedup: true               # gom ảnh cùng sự kiện: mỗi sự kiện chỉ hiện ảnh điểm cao nhất (KIS: ảnh nào trong sự kiện cũng đúng)
   event_gap: 30             # cửa sổ sự kiện, đơn vị frame index (≈ giây trong giờ)
-  person_weight: 0          # >0: cộng điểm "người khớp mô tả nhất trong ảnh" (tab Người) — đo bằng benchmark trước khi bật
+  # Trọng số dưới đây chọn bằng bench/ablation.py (03/12): chỉnh trên bench/kis_all.jsonl, kiểm lại trên đề thi thật
+  # (bench/kis_official.jsonl): MRR 0.245 -> 0.333, R@10 0.32 -> 0.41, số câu KIS có ảnh đúng ở top-5 tại 1 mốc gợi ý: 6 -> 8.
+  person_weight: 0          # >0: cộng điểm "người khớp mô tả nhất trong ảnh" (tab Người, cần index/people) | 0 = tắt (mặc định từ 03/12: đo không có lợi, xem docs/TONG_HOP_CHO_TEAM.md 11.6)
+  hour_hint: 2.0            # tự đọc giờ từ câu ('buổi tối', '3h chiều'): cộng điểm cho ảnh trong các giờ đó | filter = chỉ giữ các giờ đó | 0 = tắt
+  tile_weight: 0.5          # >0: cộng điểm ô ảnh khớp nhất (build_tiles.py / cell 4c, đồ vật nhỏ) — chưa có index/tiles thì tự bỏ qua
+  count_prior: 1.0          # >0: câu nói 'n người' (n>=4) -> cộng điểm cho ảnh máy đếm trong [n-3, n+1] | 0 = tắt
+  feedback_weight: 1.5      # >0: trọng số ảnh đã bấm 👍/👎 trong tab tìm KIS (đo: β=1 top-5 45%, β=2 top-5 52%) | 0 = tắt
+  # Đo rồi, làm TỆ hơn trên cả 2 bộ -> để tắt (xem docs/ket_qua_ablation.md):
+  prf_weight: 0             # PRF tự động: kéo điểm về các ảnh giống top-k sự kiện đầu bảng (đơn vị z-score)
+  prf_k: 5                  #   số sự kiện đầu bảng dùng làm mẫu
+  smooth_gamma: 0           # làm mượt điểm theo thời gian (ảnh liền kề cùng giờ), 0..1
+  smooth_window: 2          #   ±số ảnh trong cửa sổ làm mượt
 
 translate: true             # tự dịch Việt -> Anh
 translate_backend: auto     # auto = Google (timeout 4s) rồi model offline opus-mt-vi-en | google | offline
+translate_offline_model: "" # trống = Helsinki-NLP/opus-mt-vi-en (mặc định). Chỉ nhận model họ Marian (src/translate.py nạp
+                             # MarianMTModel); model họ khác như "vinai/vinai-translate-vi2en-v2" (MBart) CẦN thêm code nạp.
 
 # ===================== TRỢ LÝ QA (VLM) =====================
 # Gợi ý đáp án cho task QA từ ảnh đang chọn. Cần GPU (Colab) — trên CPU rất chậm.

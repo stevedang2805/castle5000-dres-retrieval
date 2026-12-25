@@ -90,7 +90,8 @@ class PeopleIndex:
             raise RuntimeError("Model của chỉ mục người không được nạp trong app")
         texts = [t for t, ok in ((vi, m.get("query_lang") in ("vi", "both")),
                                  (en, m.get("query_lang") in ("en", "both"))) if t and ok] or [vi or en]
-        q = m["enc"].encode_text(texts).mean(0)
+        enc = getattr(self.engine, "_encode", None)  # dùng chung cache câu của engine (app + benchmark --text-cache)
+        q = (enc(m, texts) if enc else m["enc"].encode_text(texts)).mean(0)
         return q / (np.linalg.norm(q) + 1e-8)
 
     def frame_scores(self, vi: str, en: str, n_frames: int) -> np.ndarray:

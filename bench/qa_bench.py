@@ -66,6 +66,7 @@ def main():
 
     cfg = load_config(args.config)
     tr.BACKEND = cfg.get("translate_backend", "auto")
+    tr.OFFLINE_MODEL = cfg.get("translate_offline_model") or tr.OFFLINE_MODEL
     eng = SearchEngine(cfg)
     stems = set(eng.meta.stem)
     row_of = {s: i for i, s in enumerate(eng.meta.stem)}

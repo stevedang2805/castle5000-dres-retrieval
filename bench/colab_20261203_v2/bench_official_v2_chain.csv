@@ -1,0 +1,5 @@
+id,số sự kiện,chỉ sự kiện cuối: hạng,ATLAS α=0.01: hạng chuỗi,ATLAS α=0.01: hạng sự kiện cuối,ATLAS α=0.05: hạng chuỗi,ATLAS α=0.05: hạng sự kiện cuối
+chain_face_testcard,3,2,1,1,1,1
+chain_tray_tree,2,1,1,1,1,1
+chain_crouch_trash,2,1,1,1,1,1
+chain_qr_headcam,2,7,1,1,1,1
