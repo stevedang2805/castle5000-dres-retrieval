@@ -87,8 +87,8 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
 2. *Nâng cao*: sự kiện xảy ra SAU đó, lọc giờ/batch, tắt gom sự kiện, số kết quả, **✅ Kiểm chứng bằng VLM** top-N.
 3. Click ảnh → ảnh lớn + frame lân cận. **🧲 Tìm ảnh giống** · **📤 Nộp KIS (ảnh này)**.
    **👍 Đúng cảnh (L) / 👎 Không phải (K)**: đánh dấu ảnh đang chọn (gallery hoặc frame lân cận) là đúng/sai cảnh —
-   lần **🔎 Tìm tiếp theo** sẽ tự cộng/trừ điểm các ảnh đã đánh dấu (đo trên đề thi thật: 1 lần 👍 ảnh cùng cảnh giúp
-   top-5 36% → 52%, `docs/ket_qua_ablation.md`). Bấm lại để bỏ đánh dấu, bấm ảnh trong khung **Đã 👍/👎** để gỡ ra,
+   lần **🔎 Tìm tiếp theo** sẽ tự cộng/trừ điểm các ảnh đã đánh dấu (mô phỏng trên đề thi thật, cấu hình chốt: 1 lần 👍
+   ảnh cùng cảnh giúp top-5 38% → 52% với β = 1.5, `bench/verify_ui_results.txt`). Bấm lại để bỏ đánh dấu, bấm ảnh trong khung **Đã 👍/👎** để gỡ ra,
    **🗑️ Xoá hết** để làm lại từ đầu. Tắt bằng `search.feedback_weight: 0` trong `config.yaml` nếu không muốn dùng.
    **Tua frame** (sau buổi thi 1/12: lúc thi chỉ xem được ±12 ảnh quanh ảnh chọn nên không với tới cảnh trước/sau):
    thanh **Tua trong giờ** (kéo rồi thả), nút **−30 −10 −3 −1 +1 +3 +10 +30** (đi theo thứ tự thời gian trong giờ),
@@ -179,7 +179,7 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
 ## Hướng cải tiến
 
 Đã đo + làm (xem `docs/ket_qua_ablation.md`, `docs/de_xuat_nang_cap.md`): trọng số `tile/hour/count` chọn bằng
-`bench/ablation.py` (MRR 0.245→0.333, R@10 32%→41% trên đề thi thật), 👍/👎 phản hồi của người dùng (top-5 36%→52%,
+`bench/ablation.py` (chạy lại 25/12: MRR 0.245→0.348, R@30 0.40→0.52 trên đề thi thật), 👍/👎 phản hồi của người dùng (top-5 38%→52%,
 mục 1 README) + "➕ Gợi ý mới" / "⭐ Ổn định" / phím tắt L-K (mục 6 đề xuất). PRF tự động và làm mượt thời gian đã đo
 nhưng **làm tệ hơn** nên để tắt (`prf_weight: 0`, `smooth_gamma: 0`).
 
@@ -222,6 +222,21 @@ bench/replay_log.py    chạy lại các câu đã gõ lúc thi trên hệ thố
 src/vlm.py             trợ lý QA (Qwen2.5-VL)
 src/people.py          chỉ mục người: tìm, người giống, gom nhóm đếm người
 ```
+
+## Kiểm chứng số liệu trong báo cáo
+
+Các lệnh dưới chạy lại đúng các bảng số trong báo cáo cuối kỳ, trên 96 truy vấn của đề thi (`bench/kis_official.jsonl`).
+Cần `index/` (vector ảnh, ô ảnh, `index/people/people.csv`); vector câu đã lưu sẵn trong file `text_cache` nên không cần GPU.
+Notebook `colab_verify.ipynb` chạy cả 3 bước trên Colab (không nộp gì lên DRES).
+
+| Số liệu | Lệnh | Kết quả đã lưu |
+|---|---|---|
+| Từng cải tiến, cấu hình chốt (MRR 0.245 → 0.348) | `python bench/ablation.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz` | `bench/ablation_recheck.csv` |
+| Lọc theo buổi, tua frame, mô phỏng 👍 | `python bench/verify_ui.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz` | `bench/verify_ui_results.txt` |
+| Thử Qwen3-VL-Embedding-2B thay/thêm cho DFN | `python bench/qwen_embed.py --repo <thư mục clone QwenLM/Qwen3-VL-Embedding>` (dựng chỉ mục ảnh, GPU) rồi `python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model` | `bench/qwen_test_results.txt` |
+
+Ghi chú: các cấu hình có ô ảnh x0.5 có một truy vấn gần hoà điểm, nên MRR cấu hình chốt dao động 0.348–0.353 giữa các máy
+(chỉ mục ô ảnh lưu float16).
 
 ## Đo và nhật ký
 
