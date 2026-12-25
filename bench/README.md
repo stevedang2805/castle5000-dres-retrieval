@@ -56,3 +56,39 @@ Giới hạn — đọc trước khi tin số liệu:
 Thêm câu QA thật (đã biết đáp án sau mỗi buổi thi thử) vào file này — đó là bộ test đáng tin nhất.
 - Chưa có câu "ai", "món ăn", "trước/sau": đáp án của các dạng này khó chấm tự động (nhiều cách diễn đạt).
 - Phần C (VLM) CHƯA được đo trong môi trường phát triển (không tải được Qwen) — chỉ chạy được trên Colab (cell 7b).
+
+## Sau buổi thi chính thức (1/12): đáp án BTC, nhật ký thi, ô ảnh
+
+Đầu vào (KHÔNG commit — có tên thành viên các đội): `Thi Chinh Thuc.json` (xuất evaluation từ DRES),
+`scores-Thi Chinh Thuc.csv`, `query_log.jsonl` của app lúc thi.
+
+| Lệnh | Ra |
+|---|---|
+| `python bench/dres_export.py kis "Thi Chinh Thuc.json"` | `bench/kis_official.jsonl` — 16 câu KIS × 6 mốc gợi ý (h1 = 0 s … h6 = 250 s), đáp án = mọi ảnh BTC nhận |
+| `python bench/dres_export.py report "Thi Chinh Thuc.json"` | `docs/ket_qua_thi.md` — 16 đội: đúng/sai, từng câu, từng lần nộp của đội (lệch giờ / lệch frame) |
+| `python bench/dres_export.py log "Thi Chinh Thuc.json" query_log.jsonl` | `docs/phan_tich_log.md` — lúc thi ảnh đúng có vào top-30 không; nhóm lỗi A/B/C; thói quen dùng công cụ |
+| `python bench/dres_export.py loss "Thi Chinh Thuc.json" scores.csv --log query_log.jsonl` | `docs/diem_bi_mat.md` — công thức chấm suy ra từ bảng điểm (R² 0,996) và điểm có thể đạt |
+| `python benchmark.py --bench bench/kis_official.jsonl` (Colab, cell 7c) | so biến thể trên đáp án BTC; thêm cột `ảnh R@10 h1…h6` (ảnh đúng vào top-10 ở mốc gợi ý nào) |
+| `python bench/replay_log.py --export … --log query_log.jsonl` (Colab, cell 7c) | chạy lại đúng các câu đội đã gõ lúc thi trên hệ thống mới |
+
+Biến thể mới trong `benchmark.py`:
+- `+ giờ gợi ý` — `src/timehint.py` đọc "buổi sáng", "7 giờ tối", "3h chiều", "sau bữa ăn trưa"… thành khoảng giờ;
+  lọc hẳn hoặc cộng điểm. Lưu ý: 15/15 câu KIS có giờ trong gợi ý BTC đều có ảnh đúng trong giờ đọc được (gợi ý giờ thường chỉ xuất hiện ở gợi ý cuối, giây 250) — kiểm tra trên chính bộ dùng
+  để đo, nên đây là trần trên của lợi ích.
+- `+ ô ảnh` — `build_tiles.py` (Colab, cell 4c): 8 ô 448×448/ảnh. Model ép ảnh 1280×720 xuống 384×384 nên chai nước
+  cam (~70 px) chỉ còn ~20×37 px; trong 1 ô còn ~60 px (`docs/figures/o_anh_chai_nuoc_cam.png`).
+  Bật trong app bằng `search.tile_weight` sau khi benchmark cho thấy có lợi.
+
+Mức ẢNH (khớp đúng ảnh BTC liệt kê) mới là luật chấm DRES; mức SỰ KIỆN (±30 frame) cho biết "đã tới đúng cảnh,
+cần tua frame để chọn đúng ảnh".
+
+## Đo lại không cần model: `--text-cache`
+
+Mã hoá chữ (model SigLIP2 + DFN ~8 GB) chỉ cần làm 1 lần trên Colab. Cell 7c lưu vector mọi câu hỏi + bản dịch ra
+`text_cache.npz` (vài chục MB). Tải file đó về máy rồi chạy:
+
+    python benchmark.py --bench bench/kis_official.jsonl --text-cache text_cache.npz --out ket_qua.csv
+
+→ chạy lại mọi biến thể (PRF, làm mượt thời gian, số người, giờ, …) trong vài giây. Câu nào chưa có trong cache thì báo lỗi
+kèm cách khắc phục (chạy lại với `--save-text-cache` trên Colab). Chỉnh tham số trên `bench/kis_all.jsonl`, rồi kiểm lại trên
+`bench/kis_official.jsonl` (đừng chỉnh thẳng trên bộ đề thi).
