@@ -3,6 +3,11 @@
 _Viết 12/12/2026 để một model / phiên khác thực hiện. Đọc kèm `docs/nang_cap_dot2.md` (kết quả đợt 2) và
 `bench/README.md` (lệnh). Mọi con số ở đây đã đo; chỗ nào chưa chắc ghi "(kiểm tra)"._
 
+> **Cập nhật 26/12:** Bước 1–2 cho bản 2B đã xong (nhóm chạy 25/12, `bench/qwen_embed.py` / `qwen_test.py`, ảnh 960 px):
+> thêm Qwen làm model thứ 3 đạt đề thi 0,348 → 0,386, bộ chỉnh 0,632 → 0,670 → **qua cổng** ở Bước 3
+> (`nang_cap_dot2.md` 3.11). Còn lại: đo gộp với reranker và cửa sổ đếm mới, chỉnh lại trọng số ô ảnh / giờ / số người
+> cho 3 model, Bước 4–6.
+
 ## 0. Vì sao còn phải làm
 
 - Hệ thống có **2 model truy vấn**, gộp z-score (`config.yaml` → `models:`):
