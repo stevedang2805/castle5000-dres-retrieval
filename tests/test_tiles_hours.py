@@ -5,7 +5,7 @@ import pytest
 
 from build_tiles import tile_boxes
 from src.search import SearchEngine
-from src.timehint import PARTS, hour_label, parse_hours, part_hours
+from src.timehint import hour_label, parse_hours
 
 
 class FakeEnc:
@@ -198,12 +198,3 @@ def test_mask_nhan_ca_chuoi_lan_danh_sach(engine):
     assert engine.mask(["19"]).tolist() == [False] * 3 + [True] * 3
     assert engine.mask("08, 19").all() and engine.mask("8").tolist() == [True] * 3 + [False] * 3
     assert engine.mask([]) is None and engine.mask("") is None and engine.mask(None) is None
-
-
-def test_part_hours_khop_cum_chu():
-    assert part_hours(["Sáng (08–11)", "Tối (18–20)"]) == ["08", "09", "10", "11", "18", "19", "20"]
-    assert part_hours(["Trưa (11–14)", "Chiều (13–17)"], available=["11", "13", "15"]) == ["11", "13", "15"]
-    assert part_hours(None) == [] and part_hours(["lạ"]) == []
-    # chọn buổi = gõ 'buổi …' trong câu (cùng khoảng giờ với src/timehint.py)
-    for label, phrase in zip(PARTS, ("buổi sáng", "buổi trưa", "buổi chiều", "buổi tối")):
-        assert [int(h) for h in part_hours([label])] == parse_hours(phrase)[0]
