@@ -99,6 +99,8 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
    số = cộng điểm · `filter` = chỉ giữ giờ đó · 0 = tắt); thanh trạng thái hiện giờ đã đọc. **👤 Số người** (vd `10`,
    `8-12`, `≥8`) lọc theo số người YOLO đếm (cần cell 4b); chú thích dưới mỗi ảnh có `· N👤`; câu có 'Có 10 người' mà
    chưa lọc → app gợi ý khoảng nên thử (máy đếm hay thiếu ở cảnh đông).
+   **🌤️ Buổi** (Sáng 08–11 · Trưa 11–14 · Chiều 13–17 · Tối 18–20, chọn nhiều được) tự điền ô **🕒 Chỉ tìm trong giờ**
+   (cũng chọn nhiều, sửa tay được) → CHỈ tìm trong các giờ đó; để trống = mọi giờ.
 4. **🕒 Duyệt theo giờ** (khi tìm bằng chữ không ra): chọn giờ → xem cả giờ theo thứ tự thời gian, mỗi ~30 frame 1 ảnh,
    mặc định bỏ ảnh không có người (cần cell 4b). Không phụ thuộc model — chắc chắn dùng được.
 
@@ -176,22 +178,44 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
   tạm tắt ở chế độ chuỗi.
 - Lọc theo video khi đã biết chắc video (ô *Chỉ tìm trong video*).
 
-## Hướng cải tiến
+## Cải tiến sau buổi thi — đã đo, kể cả cái KHÔNG dùng
 
-Đã đo + làm (xem `docs/ket_qua_ablation.md`, `docs/de_xuat_nang_cap.md`): trọng số `tile/hour/count` chọn bằng
-`bench/ablation.py` (MRR 0.245→0.333, R@10 32%→41% trên đề thi thật), 👍/👎 phản hồi của người dùng (top-5 36%→52%,
-mục 1 README) + "➕ Gợi ý mới" / "⭐ Ổn định" / phím tắt L-K (mục 6 đề xuất). PRF tự động và làm mượt thời gian đã đo
-nhưng **làm tệ hơn** nên để tắt (`prf_weight: 0`, `smooth_gamma: 0`).
+Mọi quyết định bật/tắt dựa trên số đo: chọn trọng số trên **bộ chỉnh** (`bench/kis_all.jsonl`, 24 câu tự gán), rồi báo
+số của đúng cấu hình đó trên **đề thi thật** (`bench/kis_official.jsonl`, 16 câu × 6 mốc gợi ý = 96 truy vấn). Chi tiết,
+bảng số và cách tái lập: `docs/TONG_HOP_CHO_TEAM.md` mục 8 và 11.
 
-Còn lại, xem chi tiết (cơ chế, cách đo, công sức) trong `docs/de_xuat_nang_cap.md`:
-2. Dịch Việt → Anh tốt hơn (Google không gọi được từ Colab, rơi về `opus-mt-vi-en` yếu hơn cho cả 120 câu benchmark).
-3. Đo kiểm chứng bằng VLM (Qwen2.5-VL) top-10 — code đã có (`do_rerank`), chưa đo trên đề thi thật.
-4. Đo tìm chuỗi "A rồi B" (ATLAS, `src/chain.py`) bằng model thật — mới đo được logic DP, chưa đo trên dữ liệu ảnh.
-5. Hoàn tất đếm người lại (det_v2) cho toàn bộ dữ liệu.
-7. Ô ảnh nhỏ hơn (lưới 3×3 hoặc 2 tỉ lệ) — xem rõ đồ vật nhỏ hơn khi lướt kết quả.
-8. Thêm model thứ 3 đa ngôn ngữ (MetaCLIP 2 worldwide / Perception Encoder) vào z-score fusion.
+| Thành phần | Kết quả trên đề thi thật | Trạng thái |
+|---|---|---|
+| Ô ảnh (8 ô/ảnh, vật nhỏ) + giờ đọc từ câu + ưu tiên số người khớp câu (`bench/ablation.py`) | MRR 0.245 → **0.353**, R@10 0.32 → 0.42; RBP/nDCG@10 cùng chiều | ✅ bật (`tile_weight 0.5, hour_hint 2, count_prior 1`) |
+| Bản dịch VI→EN có bảng thuật ngữ dữ liệu (`repair_glossary`) | MRR gợi ý đầu (h1) 0.170 → 0.232 | ✅ bật |
+| 👍/👎 phản hồi của người dùng (relevance feedback) | mô phỏng 1 lần 👍: top-5 36% → 52% | ✅ bật |
+| Gộp sự kiện ±30 frame | sự kiện R@10 0.53 → 0.58 | ✅ bật |
+| Tìm chuỗi ATLAS (`src/chain.py`) | 4 chuỗi tự gán: R@1 0.50 → 1.00; 4 câu "sau đó" của đề: không chứng minh được | ✅ nút riêng, không thay tìm thường |
+| Bộ điều phối luật (`src/router.py`): nhận câu chuỗi / ảnh đầu-cuối / phủ định → gợi ý thao tác | chỉ gợi ý, không đổi xếp hạng | ✅ gợi ý + nút "🔗" |
+| Dải thời gian kết quả theo giờ (`src/timeline.py`) | chỉ hiển thị | ✅ |
+| Ô **🌤️ Buổi** + ô **🕒 giờ** chọn nhiều (thay ô gõ tay `11,13`) | lọc tay, không đổi xếp hạng khi để trống | ✅ |
+| Trọng số "người khớp mô tả" | đề thi 0.353 vs 0.354 (nhiễu), bộ chỉnh −0.04 | ❌ tắt (`person_weight: 0`) |
+| Kiểm chứng VLM top-10 (Qwen2.5-VL-3B) | MRR sự kiện 0.396 → 0.376, 22 s/câu | ❌ chỉ còn là nút tham khảo |
+| PRF tự động, làm mượt thời gian | tệ hơn | ❌ tắt |
+| Gộp sự kiện theo nội dung ảnh (`bench/scene_eval.py`) | không hơn ±30 frame | ❌ |
+| Mô tả ảnh (Florence-2) + BM25 (`bench/caption_pilot/`) | mô tả quá chung trong 1 căn bếp, không gọi tên đồ vật nhỏ | ❌ dừng sau thử nhỏ |
+| LLM viết lại câu truy vấn (`bench/llm_rewrite.py`, Colab cell 7g) | Qwen 1.5B (3B hết RAM Colab) đổi sai đồ vật / màu chính ở 7/16 câu đề thi (dứa → xoài, nước cam → nước lọc, thớt → dao) — định tính, chưa đo MRR | ❌ dừng |
 
-Kế hoạch: #2–#5 đo gộp 1 lượt trên Colab (~60 phút) rồi chạy lại `bench/ablation.py` để chốt cấu hình cuối.
+**Đợt 2 (12/12)** — model vài tỷ tham số, luật, gắn nhãn, router; chi tiết + nguồn: `docs/nang_cap_dot2.md`.
+
+| Thành phần | Kết quả trên đề thi thật | Trạng thái |
+|---|---|---|
+| Cửa sổ đếm người [n−1, n] thay [n−3, n+1] (theo bộ đếm tay `bench/count_gt.jsonl`) + đọc số lớn nhất trong câu | MRR 0.353 → **0.360**, R@1 0.312 → 0.323, h6 0.478 → 0.510; không lượt nào tụt | ✅ bật (`count_window: [1, 0]`) |
+| **Qwen3-VL-Reranker-2B xếp hạng lại top-10** (`bench/rerank_qwen3vl.py`) | bộ chỉnh 0.631 → 0.718, đề thi 0.350 → **0.371**, R@1 0.312 → 0.333 | ✅ qua cả 2 bộ; chưa vào app (~60 s/câu trên CPU, cần GPU) |
+| Qwen3-VL-Embedding-2B xếp hạng lại top-30 (`bench/build_qwen3vl.py cand`) | bộ chỉnh 0.631 → 0.681 nhưng đề thi 0.350 → 0.274 | ❌ |
+| MetaCLIP 2 làm model thứ 3 (`bench/build_metaclip2.py`) | bộ chỉnh chọn trọng số 0; ép ×0.5: 0.350, R@30 0.521 → 0.479 | ❌ |
+| Nhãn người SigLIP2 (giới tính, màu áo) + luật (`src/rules.py`) | bộ chỉnh +0.02, đề thi 0.341–0.350 | ❌ tắt (`rule_weights: {}`) |
+| Nhãn vật YOLOE 4.585 lớp (`bench/yoloe_tags.py`) + luật vật | bộ chỉnh −0.02, đề thi 0.358 | ❌ tắt |
+| Chuẩn hoá hubness NNN; bỏ câu "Sau đó" trước khi đưa vào CLIP | 0.307; 0.347 (R@30 +0.04) | ❌ / ➖ |
+| Router chọn trọng số theo câu — trần oracle (`bench/upgrade_v2.py --oracle`) + router luật cho ô ảnh (`bench/tile_router_eval.py`) | trần: luật 0.363, ô ảnh + luật 0.419; router luật thật: bộ chỉnh chọn lại trọng số chung | ❌ (chỉ phân tích) |
+
+Còn có thể làm (chưa làm): chạy Qwen3-VL-Embedding / Reranker trên GPU cho cả 5.000 ảnh (cell 7h); VLM gắn nhãn JSON;
+router chọn trọng số ô ảnh (cần thêm câu có nhãn); đếm người / quan hệ vị trí chính xác hơn; ô ảnh 3×3 / nhiều tỉ lệ.
 
 ## Cấu trúc
 
@@ -206,6 +230,12 @@ benchmark.py           đo R@K / MRR / mức sự kiện trên bộ test có đ�
 src/guard.py           lớp bảo vệ nộp bài + sổ ghi
 src/qa_match.py        đáp án QA cùng nghĩa (số ↔ chữ, "3 người" ↔ "3", màu Việt ↔ Anh, có/không ↔ yes/no)
 src/chain.py           chuỗi k sự kiện theo thời gian: ATLAS DP + bảng cụm từ nối + đọc đề E1/E2/…
+src/router.py          bộ điều phối luật: câu gợi ý -> kế hoạch (chuỗi sự kiện, ảnh đầu/cuối, phủ định, tên riêng)
+src/timeline.py        dải thời gian kết quả theo giờ (SVG)
+bench/ablation.py      thử mọi tổ hợp trọng số trên bộ chỉnh, báo số trên đề thi thật (text_cache, không GPU)
+bench/report_metrics.py  RBP / nDCG@10 / độ trễ cho báo cáo
+bench/router_*.py      đo router (phát hiện + chuỗi)   bench/scene_eval.py  gộp sự kiện theo nội dung
+bench/llm_rewrite*.py  LLM viết lại câu truy vấn (Colab) + đo trên máy
 tests/                 pytest (không cần model/ảnh): pip install pytest && python -m pytest
 src/objects.py         đếm người/vật trên 1 ảnh (YOLO) có khung
 src/qa.py              loại câu QA, tách mô tả cảnh, xếp ảnh đông nhất, chuẩn hoá/so khớp đáp án

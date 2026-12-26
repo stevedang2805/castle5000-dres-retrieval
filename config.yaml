@@ -36,8 +36,14 @@ search:
   person_weight: 0          # >0: cộng điểm "người khớp mô tả nhất trong ảnh" (tab Người, cần index/people) | 0 = tắt (mặc định từ 03/12: đo không có lợi, xem docs/TONG_HOP_CHO_TEAM.md 11.6)
   hour_hint: 2.0            # tự đọc giờ từ câu ('buổi tối', '3h chiều'): cộng điểm cho ảnh trong các giờ đó | filter = chỉ giữ các giờ đó | 0 = tắt
   tile_weight: 0.5          # >0: cộng điểm ô ảnh khớp nhất (build_tiles.py / cell 4c, đồ vật nhỏ) — chưa có index/tiles thì tự bỏ qua
-  count_prior: 1.0          # >0: câu nói 'n người' (n>=4) -> cộng điểm cho ảnh máy đếm trong [n-3, n+1] | 0 = tắt
+  count_prior: 1.0          # >0: câu nói 'n người' (n>=4) -> cộng điểm cho ảnh máy đếm trong [n-lo, n+hi] | 0 = tắt
+  count_window: [1, 0]      # [lo, hi]. Bộ đếm tay bench/count_gt.jsonl: YOLO đúng 20/22, chỉ THIẾU tối đa 1 -> [n-1, n]
+                            # (12/12: đề thi MRR 0.353 -> 0.360, R@1 0.312 -> 0.323; cũ [3, 1]; docs/nang_cap_dot2.md 3.6)
   feedback_weight: 1.5      # >0: trọng số ảnh đã bấm 👍/👎 trong tab tìm KIS (đo: β=1 top-5 45%, β=2 top-5 52%) | 0 = tắt
+  # Luật đọc từ câu tiếng Việt (src/rules.py, đợt 2 — docs/nang_cap_dot2.md): gender (thiếu nam/nữ), cloth (màu/hoạ tiết áo
+  # theo người, cần index/people/attrs_siglip2.npz), obj (vật COCO), alone ("1 mình"), oobj (vật YOLOE, cần
+  # index/people/yoloe_objects.csv). {} = tắt; chỉ bật mục đo thấy có lợi trên cả bộ chỉnh lẫn đề thi.
+  rule_weights: {}
   # Đo rồi, làm TỆ hơn trên cả 2 bộ -> để tắt (xem docs/ket_qua_ablation.md):
   prf_weight: 0             # PRF tự động: kéo điểm về các ảnh giống top-k sự kiện đầu bảng (đơn vị z-score)
   prf_k: 5                  #   số sự kiện đầu bảng dùng làm mẫu

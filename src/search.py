@@ -274,10 +274,15 @@ class SearchEngine:
         return scores
 
     # --------------------------------------------------------------- helpers
-    def mask(self, videos: str = "", batches: str = "") -> np.ndarray | None:
+    def mask(self, videos="", batches: str = "") -> np.ndarray | None:
+        """videos: chuỗi '11,13' (ô gõ tay cũ / log cũ) hoặc danh sách ['11', '13'] (ô chọn nhiều giờ)."""
         mk = None
+        if isinstance(videos, (list, tuple, set)):
+            videos = ",".join(str(v) for v in videos)
+        videos = videos or ""
         if videos.strip():
-            vs = {v.strip() for v in videos.replace(";", ",").split(",") if v.strip()}
+            vs = {v.strip().zfill(2) if v.strip().isdigit() else v.strip()
+                  for v in videos.replace(";", ",").split(",") if v.strip()}
             mk = self.meta.video.isin(vs).to_numpy()
         if batches.strip():
             bs = {b.strip() for b in batches.replace(";", ",").split(",") if b.strip()}

@@ -384,11 +384,12 @@ Thang "nếu như" (giả sử các đội khác giữ nguyên điểm; độ tr
 | **"➕ Gợi ý MỚI vừa lộ"**: dán gợi ý mới → tự nối vào câu và tìm lại | Đề lộ 6 lần/câu, trước phải sửa câu rồi bấm tìm | 🟡 smoke test |
 | **"⭐ Ổn định"**: ảnh hạng 1 giữ nguyên qua ≥ 2 lần tìm liên tiếp → thanh trạng thái gợi ý nộp sớm | KIS02: hạng 1 từ giây 15 mà không nộp | 🟡 smoke test |
 | **Phím tắt L (👍) / K (👎)** | tốc độ thao tác | 🟡 smoke test |
+| **Router mức 0** (`src/router.py`, 03/12 khuya): đọc câu → gợi ý ở dòng trạng thái (câu có "sau đó/trước đó" → có thể là chuỗi; "ảnh đầu tiên/cuối cùng" → bấm nút Đầu/Cuối đoạn khớp; "1 mình / không có ai" → thử lọc 👤 1-2) + nút "🔗 Tìm chuỗi theo gợi ý" (điền sẵn ô "SAU đó") | KIS08/13/15 (đề nói ảnh đầu/cuối, đáp án chỉ 1 ảnh; KIS13, KIS15 nộp lệch frame); chuỗi dùng 0 lần lúc thi (KIS01/03/05/16); KIS03 "1 mình" | 🟡 phát hiện 4/4 chuỗi, 3/3 đầu-cuối, 1/1 phủ định, 0 báo thừa (16 câu, luật viết sau khi đọc câu); nút nhảy đầu/cuối: ảnh đáp án đúng 3/7 → 6/7 (3 câu, không độc lập); lọc 1–2 người ở KIS03 chỉ cải thiện nhẹ; **chuỗi chưa đo**; UI chưa bấm thật (mục 8.12, 11.8) |
 | Hạ tầng đo: `ablation.py`, `replay_log.py`, `dres_export.py`, `--text-cache` (đo lại không cần model/GPU), `rf_sim.py`, `build_tiles.py` | — | ✅ |
 | PRF tự động, làm mượt theo thời gian (cài đặt để đo) | — | ❌ đo tệ hơn → **tắt** (`prf_weight: 0`, `smooth_gamma: 0`) |
 
-Kiểm thử: **96 test pytest** (chain, guard QA, ablation/refine, thuật ngữ dịch, hour/tile…) đều pass; UI Gradio 6.33 thật đã smoke-test trên index giả
-(tìm 1 câu, tìm chuỗi, chọn ảnh, tua frame, 👍/👎, nối gợi ý, nộp KIS/QA qua DRES giả, chặn trùng…) (bản thêm sau đó, như các nút "Đầu/Cuối đoạn khớp", chưa thử trên Colab thật).
+Kiểm thử: **107 test pytest** (chain, guard QA, ablation/refine, thuật ngữ dịch, hour/tile, router…) đều pass; UI Gradio 6.33 thật đã smoke-test trên index giả
+(tìm 1 câu, tìm chuỗi, chọn ảnh, tua frame, 👍/👎, nối gợi ý, nộp KIS/QA qua DRES giả, chặn trùng…) — **trước khi thêm router**; gợi ý và nút "🔗" của router mới chỉ `py_compile` + unit test.
 ⚠️ Các tính năng mới **chưa thử trên Colab thật với model thật + người thật** (mục 11.7).
 
 ---
@@ -706,7 +707,16 @@ Gốc (2 model, đã có vector chữ) ~4–8 ms · + ô ảnh ~32–41 ms (và 
 PRF/làm mượt ~5–19 ms. (Dòng GỐC đầu mỗi bảng có số ms rất lớn do khởi động model.) Dịch offline: ~vài trăm ms/câu (đo ở benchmark `[dịch]`).
 
 ### 8.11 Bộ test tự động
-`python -m pytest tests -q` → **96 passed** (chain, guard QA, trùng nghĩa QA, `refine`/`feedback_scores`, giờ/ô ảnh/thuật ngữ dịch/`repair_glossary`, ablation, analyze_log, người).
+`python -m pytest tests -q` → **107 passed** (chain, guard QA, trùng nghĩa QA, `refine`/`feedback_scores`, giờ/ô ảnh/thuật ngữ dịch/`repair_glossary`, ablation, analyze_log, người, router).
+
+### 8.12 Router (03/12 khuya) — trọng số theo câu và luật mức 0
+Chi tiết, bảng đầy đủ và các lưu ý: `docs/doi_chieu_bai_giang.md` mục 3.2 và 3.5. Số chính:
+- **Trọng số ô ảnh theo từng câu** (`bench/router_probe.py`, MRR mức ảnh): cấu hình chốt 0.629 (chỉnh) / 0.333 (đề thi) · **trần trên** (mỗi câu tự chọn trọng số tốt nhất, phải biết đáp án) 0.684 / 0.386 · luật "câu < 8 từ thì tắt ô" 0.629 / 0.346.
+  Bộ chỉnh không có câu ngắn nên không kiểm được luật → **không đưa vào hệ thống**. Lợi tối đa của việc chỉnh trọng số theo câu chỉ khoảng +0.05 MRR.
+- **Luật mức 0** (`bench/router_eval.py`): chuỗi 4/4, ảnh đầu/cuối 3/3 (đúng chiều), phủ định 1/1, 0 báo thừa (16 câu đề thi; luật viết sau khi đọc câu → kiểm luật, không phải độ tổng quát).
+- **Nút "Đầu/Cuối đoạn khớp" cho 3 câu đầu/cuối**: ảnh đáp án đúng 3/7 → 6/7 mốc gợi ý (độ rộng 1.0 mặc định; ≥ 1.5 tệ hơn). 3 câu, không độc lập; KIS08 vẫn lệch +28 frame.
+- **Lọc "👤 Số người 1-2" cho KIS03** ("1 mình"): giữ cả 32 ảnh đáp án (máy đếm 1 người ở 31 ảnh, 2 người ở 1 ảnh); hạng ảnh đúng 95 → 77 ở h6 (h2 38→37, h3 201→160, h4 148→134) — cải thiện nhỏ.
+- **Chuỗi**: đã đo ở 11.8 — không chứng minh được có lợi (ATLAS MRR sự kiện 0.553 vs 0.518 nhờ 1 câu, tệ đi ở KIS03; mức ảnh không khác).
 
 ---
 
@@ -715,7 +725,7 @@ PRF/làm mượt ~5–19 ms. (Dòng GỐC đầu mỗi bảng có số ms rất 
 | Hạng mục | Tình trạng | Ghi chú |
 |---|---|---|
 | **Kiểm chứng top-N bằng VLM** (`--vlm-rerank`, nút ✅ trong app) | ❌ đã đo, tệ hơn | Cell 7e: MRR sự kiện 0.396 → 0.376, 21.8 s/câu (mục 11.3). |
-| **Tìm chuỗi ATLAS bằng model thật** (`--chain bench/chain_set.jsonl`) | ✅ đã đo (4 chuỗi) | Cell 7e: R@1 0.50 → 1.00 (mục 11.4). Lúc thi dùng 0 lần. Chưa đo trên 4 câu "sau đó" của đề BTC. |
+| **Tìm chuỗi ATLAS bằng model thật** (`--chain bench/chain_set.jsonl`) | ✅ đã đo (4 chuỗi) | Cell 7e: R@1 0.50 → 1.00 (mục 11.4). Lúc thi dùng 0 lần. Đo trên 4 câu "sau đó" của đề BTC (11.8): không rõ lợi. |
 | **QA bằng VLM thật** (cell 7b: `qa_bench.py --vlm`) | 🟡 | Độ chính xác Qwen2.5-VL-3B trên 36 câu QA **chưa bao giờ đo**; luật "lấy số lớn hơn giữa YOLO và VLM" là phỏng đoán chưa đo. Lúc thi QA 6/6 đúng nhưng chủ yếu nhờ người. |
 | **Đếm người bản mới (det_v2)** cho toàn bộ 5.000 ảnh | ✅ | Xong (20/22 ảnh đếm đúng, 11.1); đã chép về máy và chạy lại ablation: xếp hạng gần như không đổi (11.6). |
 | **EDA (khám phá dữ liệu) trên 3 batch thật** (cell 7b `explore.py`) | 🟡 | Chỉ có báo cáo cho Batch3 với model nhỏ (`docs/eda_batch3.html`). |
@@ -737,13 +747,15 @@ Nguồn đầy đủ (cơ chế, cách đo, công sức, tài liệu tham khảo
 | 1 | 👍/👎 relevance feedback do người chọn | 11–300 | Mô phỏng: top-5 36% → 52% | **Đã cài**, chưa đo người thật |
 | 2 | Dịch Việt→Anh tốt hơn (VinAI vi2en / NLLB; mở rộng bảng thuật ngữ; gộp 2 bản dịch) | 51–>300 | Offline sai: "dứa"→"batteries", "thớt"→"plying boards", "máy nướng bánh mì"→"carster", "chai"→"bttle", "tóc xoăn"→"har" | Vá glossary **đã cài, đo: MRR 0.333 → 0.354** (11.2); model mới chưa thử |
 | 3 | ~~Kiểm chứng VLM top-10~~ → nếu làm lại: jina-reranker-m0 | 2–10 | 11 truy vấn ở hạng 2–10 | ❌ VLM đo tệ hơn (0.396 → 0.376, 22 s/câu, 11.3) |
-| 4 | Tìm chuỗi "A rồi B" tự tách từ câu có "sau đó" | 11–300 | 4/16 câu; ATLAS 4/4 chuỗi tự gán hạng 1 (11.4) | Chưa làm phần tự tách câu; người dùng tự chia 2 ô như hiện tại |
+| 4 | Tìm chuỗi "A rồi B" tự tách từ câu có "sau đó" | 11–300 | 4/16 câu; ATLAS 4/4 chuỗi tự gán hạng 1 (11.4) | Router mức 0 đã tách câu (8.12); **đo trên đề BTC (11.8): không chứng minh được có lợi** |
 | 5 | Đếm người lại (det_v2) | số người | 20/22 vs 16/22 ảnh | ✅ xong; xếp hạng gần như không đổi (11.1, 11.6) |
 | 6 | Tăng tốc thao tác UI: ô gợi ý mới, "ổn định – nên nộp", phím tắt | thời gian nộp | KIS02 hạng 1 từ giây 15 mà không nộp | **Đã cài**, chưa đo |
 | 7 | Ô ảnh nhỏ hơn (3×3 / 2 tỉ lệ) | 51–300 | ô ảnh là cải tiến lớn nhất; KIS13 hạng 44, KIS15 hạng 12 | Tương lai |
 | 8 | Model thứ 3 đa ngôn ngữ (MetaCLIP 2 worldwide / Perception Encoder) | > 300 | 18 truy vấn không thấy; bỏ phụ thuộc dịch | Tương lai |
 | 9 | Câu dài >64 token (Long-CLIP/FG-CLIP), phủ định (NegBench), học trọng số theo câu, sinh ảnh từ câu (VisRet), fine-tune | — | 6/16 câu bị cắt; 2/16 phủ định | Chỉ trình bày |
+| 10 | **Bộ điều phối (router)**: đọc câu → kế hoạch (giờ, số người, phủ định, "sau đó", ảnh đầu/cuối, tên riêng) → gợi ý/hành động; người vẫn nộp. Mức 0 bằng luật; mức 1 dùng Qwen2.5-VL-3B điền JSON | tùy câu | Đo trọng số ô ảnh theo từng câu (đề thi): trần trên MRR 0.333 → 0.386; luật "câu < 8 từ tắt ô" chỉ 0.346, chưa kiểm được trên bộ chỉnh → **không làm**. Lợi chính nằm ở **hành động** (chuỗi, đầu/cuối: KIS08/13/15) | **Mức 0 đã làm** (mục 7, 8.12); chuỗi ⏳ (11.8); mức 1 chưa làm — `docs/doi_chieu_bai_giang.md` mục 3, `bench/router_probe.py`, `bench/router_eval.py` |
 
+Đối chiếu với **bài giảng môn học** (11 file slide; 54 kỹ thuật: ✅ 29 đã áp dụng, 🟡 7 một phần, ➕ 9 áp dụng được, ❌ 9 không hợp; kèm số trang slide và các điểm nên nói khi thuyết trình): `docs/doi_chieu_bai_giang.md`.
 
 **Không làm (đã cân nhắc, có lý do):** ASR (dữ liệu là ảnh tĩnh), OCR (4/16 câu nhắc chữ, 3 câu đã làm được; chữ qua camera mắt cá rất nhỏ), Milvus/Elasticsearch/FastAPI từ hệ AIC (5.000 ảnh tìm bằng numpy ~1 ms), fine-tune (không đủ dữ liệu/thời gian), "đồng hồ điểm" và đo điểm kỳ vọng (bảng thi đã hiện điểm).
 
@@ -802,7 +814,7 @@ Nguồn: `bench_official_v2_chain.csv`, 4 chuỗi tự gán (`bench/chain_set.js
 | R@1 / R@5 / MRR | 0.50 / 0.75 / 0.661 | **1.00 / 1.00 / 1.000** | **1.00 / 1.00 / 1.000** |
 
 Từng chuỗi (hạng sự kiện cuối → hạng chuỗi ATLAS): `chain_qr_headcam` **7 → 1**, `chain_face_testcard` 2 → 1, `chain_tray_tree` 1 → 1, `chain_crouch_trash` 1 → 1.
-Lưu ý: chỉ 4 chuỗi tự gán → bằng chứng yếu, nhưng không chuỗi nào tệ đi → đủ lý do để thử tìm chuỗi khi gặp câu có "sau đó"; chưa đo trên 4 câu "sau đó" của đề BTC.
+Lưu ý: chỉ 4 chuỗi tự gán → bằng chứng yếu, nhưng không chuỗi nào tệ đi → đủ lý do để giữ nút "🔗 Tìm chuỗi theo gợi ý" (router, 8.12). Đo trên 4 câu "sau đó" của đề BTC: mục 11.8.
 
 ### 11.5 Replay log thi (bản dịch mới) ✅ không đổi
 Nguồn: `replay_results_v2.csv` (vẫn dùng biến thể ô ảnh 1.0 / giờ 1.0 như 8.8, **không phải cấu hình chốt**). Kiểm tra GỐC: trùng 100% top-30 với lúc thi (106 lần tìm).
@@ -837,7 +849,123 @@ Gần như trùng bản v1 (khác duy nhất: KIS16 GỐC hạng sự kiện 13 
 - [ ] "⭐ Ổn định" xuất hiện sau 2 lần tìm cùng ảnh hạng 1.
 - [ ] Tua frame (thanh trượt, nút ±, ← →, nhảy đầu/cuối đoạn).
 - [ ] Thi thử có bấm giờ 3–4 câu (từ `bench/kis_official.jsonl`), so thời gian nộp với log lúc thi.
+- [ ] Router: dán câu KIS01 (có "Sau đó") → dòng trạng thái hiện gợi ý chuỗi; bấm "🔗 Tìm chuỗi theo gợi ý" → ô truy vấn còn sự kiện 1, ô "SAU đó" có "sau đó, …", kết quả là chuỗi; dán câu KIS13 → có gợi ý "Cuối đoạn khớp".
 - Ghi chú phát hiện: _(chưa có)_
+
+### 11.8 Router: đo chuỗi do router tách ✅ đã đo — **không chứng minh được có lợi**
+Cell 7f bước B (`bench/router_chain_eval.py`, kết quả `bench/colab_20261203_v2/router_chain_v2.csv`, ~5 phút T4). Router nhận **11/96 truy vấn** là chuỗi = 4 câu KIS01/03/05/16 ở các mốc gợi ý đã lộ "sau đó". So 3 cách trên **cùng đường chạy của app** (điểm chữ + cộng giờ, không cộng người):
+nguyên câu (như lúc thi) · ATLAS α=0.01 / 0.05 trên các sự kiện router tách ra. Đáp án BTC chỉ là 1 ảnh nên tiêu chí = "chuỗi đầu tiên có sự kiện bất kỳ trúng đáp án".
+
+| Mức SỰ KIỆN (±30 frame) | R@1 | R@5 | MRR |
+|---|---|---|---|
+| Nguyên câu (lúc thi) | 0.45 (5/11) | **0.64** (7/11) | 0.518 |
+| Tìm riêng từng sự kiện, lấy sự kiện tốt nhất (cận trên, phải biết sự kiện nào đúng) | 0.36 | 0.73 | 0.481 |
+| ATLAS α=0.01 / 0.05 | **0.55** (6/11) | 0.55 | **0.553** / 0.552 |
+
+Mức ẢNH (đúng frame BTC liệt kê): nguyên câu, ATLAS đều R@1 = 0.27 (3/11) — **chỉ là KIS16 ×3** (mọi cách đều hạng 1); KIS01, KIS03, KIS05 không cách nào đưa đúng frame vào top-50 chuỗi.
+
+Theo từng câu (hạng sự kiện, nguyên câu → ATLAS 0.01):
+| Câu | Kết quả |
+|---|---|
+| KIS16 (h4–h6) | 1 → 1 (hòa) |
+| KIS05 h4 | **5 → 1** (ATLAS trúng ở sự kiện 3); h5, h6: 1 → 1; h3: 11 → 12 |
+| KIS03 h5 / h6 | 7 → **không có chuỗi**, 4 → **không có chuỗi** (ATLAS tệ đi) |
+| KIS01 h6 | 92 → không có chuỗi (cả hai đều không tìm ra) |
+
+**Kết luận (đọc cẩn thận):**
+- ATLAS có MRR sự kiện nhỉnh hơn (0.553 vs 0.518) **chỉ nhờ 1 câu** (KIS05 h4: 5 → 1); nó **tệ đi ở KIS03** (đang ở hạng 4–7 thì mất hẳn) vì chuỗi đòi cả 2 sự kiện cùng khớp mà sự kiện thứ 2 ("người phụ nữ vào phụ giúp", hạng riêng 59–105) yếu → chuỗi không dựng được. R@5 còn thấp hơn (0.55 vs 0.64).
+- Ở mức ảnh (cái DRES chấm) **không khác gì**. Cỡ mẫu = 4 câu → không rút ra "chuỗi tốt hơn" hay "tệ hơn", chỉ rút ra: **không có bằng chứng bật chuỗi tự động**.
+- Cách dùng đúng của nút "🔗": **chạy thêm** bên cạnh tìm thường (người xem cả hai), không thay thế. Đúng với thiết kế router (chỉ gợi ý, không đổi kết quả tìm thường).
+- Số này khác 11.4 (4 chuỗi tự gán, ATLAS R@1 0.50 → 1.00) vì 11.4 có nhãn đáp án cho **từng** sự kiện; ở đây chỉ biết 1 đáp án chung. Hai bộ không mâu thuẫn nhưng không thay thế nhau.
+- Phát hiện nhỏ: log Colab có cảnh báo `max_new_tokens/max_length` của opus-mt (vô hại).
+
+### 11.9 Số đo bổ sung cho báo cáo: RBP, nDCG@10, độ trễ ✅ (chạy trên máy, không GPU)
+`bench/report_metrics.py` → `bench/colab_20261203_v2/report_metrics.csv`. Theo Buổi 6 (IR Evaluation): ngoài R@k/MRR, thêm **RBP** (rank-biased precision, Moffat & Zobel 2008; p = 0.5 ≈ người chỉ nhìn vài ảnh đầu, p = 0.8 ≈ lướt ~5 ảnh — tính MỌI ảnh đúng, không chỉ ảnh đầu), **nDCG@10** nhị phân, và **độ trễ chấm + xếp hạng** 1 truy vấn trên CPU laptop (sau khi đã mã hoá câu).
+
+| Bộ | Cấu hình | MRR | R@1 | R@10 | R@30 | RBP p=.5 | RBP p=.8 | nDCG@10 | p50 / p95 (ms) |
+|---|---|---|---|---|---|---|---|---|---|
+| Đề thi (96) | GỐC (chỉ CLIP gộp 2 model) | 0.245 | 0.21 | 0.32 | 0.40 | 0.145 | 0.106 | 0.219 | 0.3 / 1.0 |
+| Đề thi (96) | **Chốt** (ô ảnh .5 + giờ 2 + số người 1) | **0.353** | **0.31** | **0.42** | **0.52** | **0.206** | **0.127** | **0.326** | 0.2 / 0.7 |
+| Bộ chỉnh (24) | GỐC | 0.459 | | | | 0.255 | | 0.462 | |
+| Bộ chỉnh (24) | **Chốt** | **0.632** | | | | **0.333** | | **0.595** | |
+
+- Mọi thước đo cùng chiều: cấu hình chốt hơn GỐC ở cả "ảnh đúng đầu tiên" (MRR) lẫn "nhiều ảnh đúng ở đầu" (RBP, nDCG) → cải tiến không phải do may ở 1 ảnh.
+- Độ trễ phần chấm/xếp hạng < 1 ms trên 5.000 ảnh (matrix-vector numpy) — thời gian thật bị chi phối bởi mã hoá câu (GPU T4, cột "ms/truy vấn" của benchmark Colab) và dịch, không phải tìm kiếm.
+
+### 11.10 UI: dải thời gian kết quả theo giờ ✅ (đã cài, chưa bấm thật trên Colab)
+`src/timeline.py` + ô "🕒 Kết quả nằm ở giờ nào" ngay dưới gallery (`app.py`). Mỗi giờ 1 hàng, mỗi ảnh trong top-60 là 1 chấm đặt theo vị trí frame trong giờ (đỏ = hạng 1–10, cam = 11–30, xanh = sau 30), rê chuột thấy tên ảnh; bên phải ghi số ảnh top rơi vào giờ đó. Cập nhật sau mọi lượt tìm (cả "Tìm EN", "➕ Gợi ý mới", "🔗", kiểm chứng VLM, "Tìm ảnh giống"). **Chỉ hiển thị, không đổi xếp hạng** → không ảnh hưởng mọi số đo ở trên.
+- Lý do: lifelog là dữ liệu theo thời gian — nhìn 1 lần thấy kết quả **dồn vào khúc nào** (vd KIS05 h6: 20/60 ảnh top nằm ở giờ 13) để bấm vào khúc đó trước, thay vì đọc lần lượt 60 ảnh.
+- 5 test (`tests/test_timeline.py`); tổng test hiện 112 (gồm router).
+
+### 11.11 Gộp sự kiện theo NỘI DUNG ảnh ❌ không hơn cách đang dùng → không bật
+`bench/scene_eval.py` → `bench/colab_20261203_v2/scene_eval.csv`. Ý tưởng Buổi 5 (phân đoạn sự kiện lifelog): cắt cảnh khi cosine embedding (trung bình SigLIP2 + DFN) giữa 2 ảnh liên tiếp tụt dưới ngưỡng, rồi mỗi cảnh chỉ hiện 1 ảnh. So với cách đang dùng (gộp ảnh cách nhau ≤ 30 frame). Tiêu chí trúng **cố định** cho mọi cách: ảnh đại diện cách đáp án ≤ 30 frame.
+
+| Cách gộp (cấu hình chốt) | Đề thi R@5 | R@10 | R@30 | MRR | Bộ chỉnh MRR |
+|---|---|---|---|---|---|
+| Không gộp | 0.42 | 0.53 | 0.69 | 0.403 | 0.705 |
+| **±30 frame (đang dùng)** | 0.46 | **0.58** | 0.70 | **0.415** | 0.725 |
+| Cảnh nội dung, ngưỡng p10 (516 cảnh, TB 9,7 ảnh/cảnh) | 0.46 | 0.56 | 0.71 | 0.409 | 0.725 |
+| Cảnh p10 + ±30 | 0.47 | 0.57 | **0.72** | 0.414 | 0.726 |
+| Cảnh nội dung p25 / p50 | 0.46 / 0.44 | 0.56 / 0.55 | 0.69 / 0.70 | 0.408 / 0.407 | 0.723 / 0.723 |
+
+- Gộp sự kiện **có ích** (không gộp → ±30: R@10 0.53 → 0.58) — số này dùng được cho báo cáo.
+- Gộp theo nội dung **không hơn** ±30 (chênh ≤ 1 câu/96). Lý do: ảnh liên tiếp rất giống nhau (cosine trung vị 0.980, p10 0.948), khoảng frame giữa 2 ảnh trung vị 7 → ±30 frame đã ≈ "cùng cảnh". Có cảnh dài tới 341 ảnh (ngồi lâu 1 chỗ) → gộp theo nội dung che mất ảnh khác trong cảnh dài.
+- Lưu ý công bằng: tiêu chí trúng dùng ±30 frame nên hơi thuận cho cách ±30; dù vậy kết luận "không có lợi rõ" vẫn đứng.
+
+### 11.12 Thử nhỏ: mô tả ảnh (caption) + BM25 ❌ không làm tiếp (04/12)
+Ý tưởng (từ bảng đối chiếu bài giảng, nhóm ➕): cho model viết mô tả từng ảnh → chỉ mục đảo + BM25 trên mô tả → lai với CLIP (hybrid sparse + dense). Trước khi làm, thử nhỏ ~1 giờ trên CPU (`bench/caption_pilot/`, Florence-2):
+
+| Thử | Kết quả |
+|---|---|
+| Mô tả cả ảnh (base), BM25 xếp lại đáp án vs 4 ảnh sai CLIP xếp cao, 8 câu thất bại | Đáp án đứng đầu **3/8** (KIS01, KIS04, KIS05; ngẫu nhiên ≈ 25%) — thắng nhờ **áo xanh/áo xám, số người**, thứ CLIP đã bắt một phần. 2 câu CLIP đang đúng hạng 1 thì BM25 làm tệ đi (2/5, 4/5) |
+| Đọc trực tiếp mô tả | Rất chung chung ("modern kitchen with white cabinets and red accents" ở gần như mọi ảnh); **không nhắc** dứa (KIS16), ấm trà (KIS05, KIS15), đĩa phô mai / máy nướng bánh mì (KIS13), thớt (KIS03) |
+| Liệt kê vật thể (`<OD>`) | Chỉ ra nhãn chung: person, table, cabinetry, chair |
+| Bản large (chậm ~4×) | Thêm "frying pan" ở KIS03, nhưng gọi quả dứa là "a plant"; **bịa** bếp nấu / máy rửa bát, tả sai màu áo |
+| Mô tả **từng ô ảnh** (8 ô như `build_tiles.py`) | Chỉ KIS16 có "holding a **pineapple**" (đúng ảnh đáp án) — nhưng KIS16 **CLIP đã hạng 1**. KIS15: "kettle" có ở cả ảnh đúng lẫn ảnh sai; KIS05, KIS13, KIS03: không thấy đồ vật |
+
+**Kết luận:** dữ liệu là **một căn bếp duy nhất** nên mô tả na ná nhau; model mô tả cỡ nhỏ không gọi được tên đồ vật nhỏ (đúng chỗ CLIP yếu) → không cứu thêm câu thất bại nào. Làm bản đầy đủ (5.000 ảnh, hoặc 40.000 ô ~ vài giờ T4) không có cơ sở → **dừng**. Đây là **kết quả âm có phân tích**, nên đưa vào báo cáo (giải thích vì sao kỹ thuật IR văn bản kinh điển không hợp kho ảnh đồng nhất). Cỡ mẫu: 8–10 câu, đánh giá định tính + xếp lại trong nhóm nhỏ, không phải trên toàn 5.000 ảnh.
+
+### 11.13 LLM viết lại câu truy vấn (query rewriting) ❌ dừng — đánh giá định tính (04/12)
+Ý tưởng (Tuần 8 — LLMs for Retrieval: viết lại truy vấn): cho LLM viết lại câu tiếng Việt thành 1 câu tiếng Anh ngắn chỉ tả cái camera thấy (bỏ giờ, "sau đó", tên riêng), thay cho bản dịch máy. Script: `bench/llm_rewrite.py` (Colab cell 7g) + `bench/llm_rewrite_eval.py` (đo trên máy; đã chạy khô khớp 0.632 / 0.353 như 11.6). Ví dụ few-shot tự viết, không lấy từ đề.
+
+Diễn biến: Qwen2.5-VL-3B bị Colab dừng khi nạp trọng số (hết RAM) → đổi sang **Qwen2.5-1.5B-Instruct** (chỉ chữ). Lần chạy thứ 2 rơi vào **CPU** (~37 giây/câu, ~75 phút): **sinh đủ 119 câu** (`bench/colab_20261204/text_cache_llm.json`), nhưng bước mã hoá bị ngắt lúc nạp DFN (CPU runtime hết RAM khi giữ cả 2 model CLIP) → **không có số MRR**. Đọc trực tiếp các câu đã sinh (đối chiếu câu gốc):
+
+| Câu gốc (rút gọn) | LLM viết lại | Lỗi |
+|---|---|---|
+| fridge_day: "tờ giấy **vàng**… dưới sàn có **tô** thức ăn màu **cam**" | "yellow **tape**… under the floor there's a **tray** of **yellow** food"; "Ban ngày" → "In the afternoon" | sai đồ vật + màu, giữ giờ dù đã dặn bỏ |
+| mug_sweater: "áo len màu **kem** sọc ngang **nâu đen**" | "**light gray** sweater with black stripes" | **sai màu áo** — chi tiết quan trọng nhất để tìm |
+| plaid_back: "sơ mi **caro** xanh trắng… đi **tất** trắng… đầu **đảo bếp**" | "light blue shirt… white **sneakers**… away from the **stove**" | mất "caro", tất → giày, đảo bếp → bếp nấu |
+| foil_tray: "đeo băng camera trên đầu… cầm một khay nhôm" | "A man wearing a blue shirt,**戴着头戴式摄像机，俯身…**" | nửa câu ra **tiếng Trung** |
+| **KIS03_h4 (đề BTC)**: "có 2 cái **thớt** trên bàn, cùng với 2 cái **chảo**" | "two **knives** and two **pots**" | mất **thớt** — đúng chi tiết để tìm ra KIS03 |
+| testcard, fridge_evening | tạm đúng (fridge_evening thêm "behind **him**", giữ "At night") | nhỏ |
+
+Cả 16 câu đề BTC (mốc h6 — đủ gợi ý), so bản dịch máy (MT, đang dùng) với LLM:
+
+| Câu | Dịch máy (MT) | LLM viết lại | Bên nào giữ đúng chi tiết chính |
+|---|---|---|---|
+| KIS16 | "two **batteries**… **pineapple**" (glossary vá thêm) | "two ripe **mangoes**" | MT (LLM đổi dứa → xoài) |
+| KIS10 | "orange juice bottle and orange juice carton" | "a bottle of **water**… a **glass** of water" | MT (LLM mất hẳn nước cam) |
+| KIS15 | "red and white **teapot**… Barry Tea" | "red and white **cup**" | MT |
+| KIS05 | "had a **teapot**" | "**shirtless** man held a **teacup**" | MT |
+| KIS03 | "plying boards / fying pans" + glossary "cutting board frying pan" | "two **knives** and two **pots**" | MT |
+| KIS04 | "two men in **blue**… checkered shirt" | "two men wearing **green** shirts… button-down" | MT |
+| KIS01 | "one in blue and one in gray" | "One has **blue face**…" (hiểu "mặt áo" gõ sai thành mặt) | MT |
+| KIS06, KIS14 | "curly har", "dying to put… in the trash" | "gray shirt and curly hair", "throwing something into the trash bin" | **LLM** (sửa câu dịch hỏng) |
+| KIS13 | "next to the **carster**" | "bread-**toaster** tray" | LLM (nhưng "orange" → "yellow") |
+| còn lại (KIS02/07/08/09/11/12) | | | tương đương; LLM **vẫn giữ giờ** ("It's 7 PM", "morning") dù đã dặn bỏ — 22/119 câu |
+
+Tổng: LLM **làm mất / đổi sai đồ vật hoặc màu chính ở 7/16 câu** đề thi, chỉ sửa được câu dịch hỏng ở 2–3 câu; 2/119 câu lẫn tiếng Trung. Bản dịch máy có **bảng thuật ngữ** (glossary) vá đúng các đồ vật của dữ liệu (pineapple, cutting board, toaster) — LLM nhỏ không biết dữ liệu nên đoán sai đúng những chỗ đó.
+
+**Kết luận:** 5/7 câu mẫu lúc đang chạy và 7/16 câu đề thi có lỗi làm **mất hoặc đổi sai màu / đồ vật** — đúng thứ CLIP dựa vào; câu gốc (cả bộ chỉnh tự viết lẫn đề BTC) vốn đã là mô tả hình ảnh nên LLM nhỏ không có gì để "làm gọn", chỉ thêm lỗi. Theo quy tắc đặt trước (chỉ bật nếu cả 2 bộ đều tốt lên), không có cơ sở chạy tiếp → **dừng** để dành thời gian cho thuyết trình. Muốn làm lại đúng cách cần GPU + model ≥ 7B (nén 4-bit mới vừa T4) và đo MRR bằng `bench/llm_rewrite_eval.py`.
+Ghi vào báo cáo như **kết quả âm định tính** (16 câu đề thi + 7 câu mẫu, model 1.5B): "LLM nhỏ viết lại câu làm mất chi tiết màu / đồ vật" — **không** viết thành "viết lại truy vấn bằng LLM không có tác dụng" (chưa đo MRR, chưa thử model lớn).
+
+### 11.14 UI: chọn buổi (sáng/trưa/chiều/tối) + chọn nhiều giờ ✅ (đã cài, chưa bấm thật trên Colab)
+Theo góp ý của team ("ô lọc giờ gõ tay `11,13` khó dùng, lại nằm trong mục Nâng cao"). Đưa lên ngay dưới ô câu hỏi:
+- **🌤️ Buổi** (chọn nhiều): Sáng 08–11 · Trưa 11–14 · Chiều 13–17 · Tối 18–20 — **cùng khoảng giờ** với cụm "buổi …" mà ô "🕒 Tự đọc giờ từ câu" đọc (`src/timehint.py`: `PARTS`, `part_hours`). Chọn buổi → tự điền ô giờ bên cạnh.
+- **🕒 Chỉ tìm trong giờ** (chọn nhiều, thay ô gõ tay): sửa tay được sau khi chọn buổi; để trống = mọi giờ.
+- Khác với "Tự đọc giờ" (chỉ **cộng điểm** giờ đọc được): ô này **lọc hẳn** — dùng khi đã chắc giờ (vd gợi ý "khoảng 7 giờ tối"). Lúc thi, ảnh KIS nộp sai hầu hết là **sai giờ** (mục 4, nhận xét dưới bảng các lần nộp) → đưa ô lọc giờ ra chỗ dễ thấy là có lý do.
+- `SearchEngine.mask` nhận cả chuỗi `"11,13"` (log cũ, `replay_log.py`) lẫn danh sách; gõ `8` hiểu là `08`. 2 test mới (tổng 114).
+- Không đổi số đo nào (benchmark không dùng ô lọc tay).
 
 ---
 
@@ -850,7 +978,8 @@ Gần như trùng bản v1 (khác duy nhất: KIS16 GỐC hạng sự kiện 13 
 | **Biểu đồ so sánh đội cho slide**: (1) cột điểm TB 16 đội, tô màu RongChoiw; (2) điểm TB theo số KIS đúng (ρ = 0.90); (3) bảng nhiệt câu × đội — ô = gợi ý thứ mấy thì đội đó làm đúng | dữ liệu đã đủ trong `Thi Chinh Thuc.json` | ❌ chưa làm |
 | Chạy cell 7e, bổ sung mục 11 | chờ upload zip | ⏳ |
 | Chốt `person_weight` | ✅ đã đổi 0.25 → 0 (11.6) | ✅ |
-| **Commit + PR** nhánh `measure-chain-merge` → `main` (toàn bộ mục 7 chưa commit) | chỉ làm khi team đồng ý; **không commit mật khẩu / session / link gradio.live**; `Thi Chinh Thuc.json` + `scores*.csv` + `query_log.jsonl` + `submissions.jsonl` đang nằm **ngoài repo** (`E:\HK5\IR\doan\`) — đừng copy vào repo (có tên thành viên các đội) | ❌ chưa làm |
+| Chạy cell 7f **bước B** (đo chuỗi router, 11.8) | ✅ xong 03/12 đêm: không chứng minh được có lợi | ✅ |
+| **Commit + PR** nhánh `measure-chain-merge` → `main` (đã commit + push 03/12, commit `2822b11`, **trừ phần router chưa kiểm chứng**; chưa tạo PR) | PR chỉ làm khi team đồng ý; **không commit mật khẩu / session / link gradio.live**; `Thi Chinh Thuc.json` + `scores*.csv` + `query_log.jsonl` + `submissions.jsonl` đang nằm **ngoài repo** (`E:\HK5\IR\doan\`) — đừng copy vào repo (có tên thành viên các đội) | 🟡 đã push, chưa PR |
 | Cập nhật `docs/diem_bi_mat.md` và `bench/replay_log.py` sang **công thức điểm chính xác** (`1000 − 500·t/T − 100·sai`, T = 300/480) | hiện dùng công thức xấp xỉ | ❌ chưa làm |
 | Nộp source + README (hệ thống 2.5đ) | README đã cập nhật tính năng mới (03/12) | ✅ |
 | Dọn thư mục repo: có file zip tải về (`people-*.zip`, `tiles-*.zip` ~220 MB) nằm ở gốc repo — đã giải nén vào `index/`, có thể xoá | | ⚠️ |
@@ -868,8 +997,12 @@ Gần như trùng bản v1 (khác duy nhất: KIS16 GỐC hạng sự kiện 13 
 | `docs/phan_tich_log.md` | Log lúc thi vs đáp án BTC, nhóm lỗi A/B/C (tự sinh) |
 | `docs/diem_bi_mat.md` | Công thức điểm xấp xỉ + điểm bị mất + "nếu như" (tự sinh) |
 | `docs/ket_qua_ablation.md` | Ablation sau thi |
+| `docs/figures/pipeline.{svg,png}` | **Sơ đồ pipeline** (A lập chỉ mục / B truy vấn, nét đứt = đã đo nhưng không bật) — dán thẳng vào slide/báo cáo |
+| `docs/figures/mrr_steps.{svg,png}`, `mrr_hints.{svg,png}` | Biểu đồ MRR theo từng thành phần và theo mốc gợi ý h1–h6 (số đọc từ `ablation_v2_people.csv`) |
+| `docs/figures/make_figures.py` | Sinh 3 hình trên: `python docs/figures/make_figures.py` (SVG tự viết + PNG qua Chrome/Edge; sửa chữ/số rồi chạy lại) |
 | `docs/nghien_cuu_toi_uu.md` | Nghiên cứu tối ưu theo 12 module + tài liệu tham khảo + so sánh đội |
 | `docs/de_xuat_nang_cap.md` | 9 hướng nâng cấp: bằng chứng / cơ chế / cách đo / công sức |
+| `docs/doi_chieu_bai_giang.md` | Đối chiếu 54 kỹ thuật trong slide bài giảng với hệ thống (đã áp dụng / chưa / không hợp, có số trang) + bộ điều phối (router): thiết kế, số đo, paper |
 | `docs/eda_batch3.html`, `docs/kien-truc.html`, `docs/figures/` | EDA Batch3, sơ đồ kiến trúc, hình ô ảnh |
 | `bench/README.md` | Mô tả các bộ test + giới hạn |
 | `README.md` | Cài đặt, cách chạy, hướng dẫn dùng UI |
@@ -877,13 +1010,17 @@ Gần như trùng bản v1 (khác duy nhất: KIS16 GỐC hạng sự kiện 13 
 ### 13.2 Số liệu thô (`bench/colab_20261203/`, chạy trên Colab T4 03/12)
 `bench_all_results.csv` (bộ chỉnh 24 câu) · `bench_official_new.csv` + `bench_official_snapshot.json` (đề thi 96 truy vấn) · `replay_results.csv` ·
 `ablation_results.csv` · `text_cache.npz` (vector 517 câu SigLIP2 / 264 câu DFN + bản dịch — dùng để đo lại không cần GPU).
+Router: `bench/router_events.jsonl` (9 sự kiện đã tách của KIS01/03/05/16); kết quả đo chuỗi: `bench/colab_20261203_v2/router_chain_v2.csv` (mục 11.8).
 
 ### 13.3 Lệnh
 ```powershell
-python -m pytest tests -q                                   # 96 test
+python -m pytest tests -q                                   # 107 test
 python bench/ablation.py --text-cache bench/colab_20261203/text_cache.npz       # lưới 144 cấu hình (~1 phút)
 python benchmark.py --text-cache bench/colab_20261203/text_cache.npz --bench bench/kis_official.jsonl   # đề thi thật
 python bench/rf_sim.py                                      # mô phỏng 👍
+python bench/router_probe.py                                # trọng số ô ảnh theo từng câu: oracle / luật (~5 phút)
+python bench/router_eval.py                                 # router mức 0: phát hiện, nhảy đầu/cuối, phủ định (~1 phút)
+python bench/router_chain_eval.py --config config.colab.yaml --out router_chain.csv   # đo chuỗi router tách (Colab, cell 7f)
 python bench/dres_export.py report "Thi Chinh Thuc.json"    # bảng 16 đội (cần file export)
 python app.py                                               # giao diện (Colab: cell 6)
 ```
@@ -916,6 +1053,16 @@ Trên Colab: cell 1→2→3→(4, 4b, 4c nếu cần)→6 để chạy app; 7 / 
 | Ngày | Thay đổi |
 |---|---|
 | 03/12/2026 | Tạo file: gộp toàn bộ công việc, kết quả đo (kể cả kết quả âm), phân tích thi, hướng phát triển. Mục 11 để trống chờ kết quả cell 7e. |
+| 03/12/2026 (khuya) | Thêm hướng #10 (bộ điều phối/router) + số đo `bench/router_probe.py`; thêm `docs/doi_chieu_bai_giang.md` (đối chiếu slide bài giảng). |
+| 03/12/2026 (khuya, sau) | **Làm router mức 0**: `src/router.py` + `tests/test_router.py` (106 test) + gợi ý/nút "🔗" trong `app.py` + `bench/router_eval.py`; thêm mục 7 (dòng router), 8.12, 11.8. Sửa đếm kỹ thuật slide: 53 → 54 (✅29 🟡7 ➕9 ❌9), vì tên riêng đã được bản dịch EN xử lý (glossary) và mình bỏ sót lúc đếm. UI chưa bấm thật. |
 | 03/12/2026 (khuya, sau nữa) | **Kết quả cell 7e** → mục 11.1–11.6 (file trong `bench/colab_20261203_v2/`): det_v2 xong (20/22); dịch mới MRR đề thi 0.333 → 0.354, h1 0.170 → 0.232; VLM top-10 tệ hơn (0.396 → 0.376) → bỏ; ATLAS 4/4 chuỗi hạng 1; replay không đổi; ablation gợi ý bỏ trọng số người (chưa đổi config). Cập nhật mục 9, 10, 14. |
+| 03/12/2026 (đêm) | Soạn **cell 7f** (notebook) + `bench/router_chain_eval.py` + `Plan.event_texts()` (router) + 1 test (107 pass); zip 47 file. Sửa ghi chú sai ở `config.yaml` về model dịch VinAI (cần thêm code, không chỉ đổi dòng). Mục 11.6, 11.8, 12 cập nhật. Chưa có số thật của 7f. |
 | 03/12/2026 (đêm, sau) | Chép index người mới (13.028) về máy, chạy lại ablation với bản dịch mới: **xếp hạng gần như không đổi** (đang chốt 0.354 → 0.354). `person_weight` 0.25 không giúp đề thi (0.353 vs 0.354) và làm bộ chỉnh tệ 0.04 → ứng viên về 0 (chưa đổi config). Cập nhật 11.1, 11.6, mục 9, 10, 12, 14. |
 | 03/12/2026 (đêm, cuối) | Đổi `config.yaml`: `person_weight` 0.25 → 0. Cấu hình chốt hiện tại = ô ảnh 0.5 + giờ 2.0 + số người 1.0 (đề thi MRR 0.353). Các bảng đo cũ vẫn ghi "người ×0.25" vì là số lúc chốt ban đầu. |
+| 03/12/2026 (đêm, muộn) | **Kết quả cell 7f bước B (mục 11.8)**: router nhận 11/96 truy vấn là chuỗi; ATLAS MRR sự kiện 0.553 vs nguyên câu 0.518 nhờ KIS05 h4 (5 → 1) nhưng tệ đi ở KIS03; mức ảnh R@1 0.27 cả hai (chỉ KIS16). Kết luận: không có bằng chứng bật chuỗi tự động; giữ nút "🔗" như gợi ý chạy thêm. |
+| 04/12/2026 | Thêm 11.9 (RBP, nDCG@10, độ trễ — `bench/report_metrics.py`), 11.10 (UI dải thời gian kết quả theo giờ — `src/timeline.py`, 5 test, tổng 112), 11.11 (gộp sự kiện theo nội dung ảnh: không hơn ±30 frame → không bật — `bench/scene_eval.py`). |
+| 04/12/2026 | **Thử nhỏ caption + BM25 (mục 11.12)**: Florence-2 base/large, cả ảnh / vật thể / từng ô, trên 8–10 câu đề thi → mô tả chung chung, không gọi được đồ vật nhỏ (trừ dứa ở KIS16, câu CLIP đã đúng) → dừng, ghi kết quả âm. Bằng chứng: `bench/caption_pilot/`. |
+| 04/12/2026 (sáng) | **Hướng LLM viết lại câu truy vấn (mục 11.13)**: `bench/llm_rewrite.py` (Colab cell 7g) + `bench/llm_rewrite_eval.py` (đo trên máy, đã chạy khô khớp 0.353). README: thay mục "Hướng cải tiến" cũ bằng bảng đã đo / bật / tắt. Zip đóng gói lại (50 file, thêm `src/timeline.py` mà `app.py` cần). Chưa có số thật. |
+| 04/12/2026 (sáng, sau) | **Hướng 3 dừng (mục 11.13)**: 3B hết RAM Colab, 1.5B chạy CPU sinh đủ 119 câu nhưng mã hoá bị ngắt (hết RAM) → không có MRR. So 16 câu đề thi: LLM đổi sai đồ vật/màu chính ở 7/16 (dứa → xoài, nước cam → nước lọc, ấm trà → cốc, thớt → dao), chỉ sửa câu dịch hỏng ở 2–3 câu → kết quả âm định tính. Tập trung cho thuyết trình. |
+| 04/12/2026 (sáng, cuối) | Thêm `docs/figures/`: sơ đồ pipeline + 2 biểu đồ MRR + `make_figures.py`. Lưu ý khi dùng: ở mốc **h1** cấu hình chốt (0.234) thấp hơn GỐC (0.255) với bản dịch mới → đừng viết "chốt hơn GỐC ở mọi mốc". |
+| 04/12/2026 (trưa) | **UI chọn buổi + chọn nhiều giờ (mục 11.14)**: ô 'Buổi' và ô 'Chỉ tìm trong giờ' (chọn nhiều) đưa lên ngay dưới ô câu hỏi, thay ô gõ tay `11,13`; `mask()` nhận cả chuỗi lẫn danh sách; 114 test. README cập nhật. Zip cần đóng gói lại để Colab có bản này. |
