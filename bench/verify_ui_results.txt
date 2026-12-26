@@ -1,0 +1,23 @@
+[verify_ui] 96 truy vấn, ô ảnh: True, số người: True
+
+A. Tái lập (kỳ vọng: lúc thi 0.245, cấu hình chốt 0.353)
+  Hệ thống lúc thi                               MRR 0.245  R@1 0.21  R@10 0.32  R@30 0.40  | MRR h1..h6: 0.25 / 0.27 / 0.22 / 0.22 / 0.25 / 0.25
+  Cấu hình chốt (ô 0.5, giờ +2.0, số người +1.0) MRR 0.348  R@1 0.30  R@10 0.42  R@30 0.52  | MRR h1..h6: 0.23 / 0.37 / 0.30 / 0.31 / 0.39 / 0.48
+
+B. Lọc theo buổi trong ngày
+  (18/96 truy vấn có giờ đọc được trong câu)
+  Cấu hình chốt: cộng +2.0 cho giờ đọc từ câu    MRR 0.348  R@1 0.30  R@10 0.42  R@30 0.52  | MRR h1..h6: 0.23 / 0.37 / 0.30 / 0.31 / 0.39 / 0.48
+  Lọc cứng theo buổi suy từ câu                  MRR 0.342  R@1 0.29  R@10 0.42  R@30 0.52  | MRR h1..h6: 0.23 / 0.37 / 0.30 / 0.31 / 0.39 / 0.45
+  Trần: chọn đúng buổi chứa đáp án ở mọi mốc     MRR 0.395  R@1 0.33  R@10 0.46  R@30 0.55  | MRR h1..h6: 0.25 / 0.41 / 0.38 / 0.42 / 0.44 / 0.48
+
+C. Tua frame: số ảnh phải tua từ sự kiện đúng cảnh tới ảnh đáp án (cấu hình chốt, 20 sự kiện đầu)
+  cảnh = ± 30 frame: 27/60 truy vấn (ảnh đúng chưa ở top-5) có sự kiện đúng cảnh; số ảnh phải tua: trung vị 1, lớn nhất 7; ≤ 3 ảnh: 25, 4–12 ảnh: 2, > 12 ảnh (ngoài ±12 lúc thi): 0
+  cảnh = ±120 frame: 33/60 truy vấn (ảnh đúng chưa ở top-5) có sự kiện đúng cảnh; số ảnh phải tua: trung vị 2, lớn nhất 10; ≤ 3 ảnh: 19, 4–12 ảnh: 14, > 12 ảnh (ngoài ±12 lúc thi): 0
+  cảnh = ±300 frame: 39/60 truy vấn (ảnh đúng chưa ở top-5) có sự kiện đúng cảnh; số ảnh phải tua: trung vị 7, lớn nhất 30; ≤ 3 ảnh: 14, 4–12 ảnh: 20, > 12 ảnh (ngoài ±12 lúc thi): 5
+
+D. Mô phỏng 👍 một lần trên cấu hình chốt (ảnh cùng cảnh ±120 frame trong 20 sự kiện đầu)
+  bấm 👍 ở 33 truy vấn
+  β = 0.0  top-5 0.38   MRR 0.348  R@1 0.30  R@10 0.42  R@30 0.52  | MRR h1..h6: 0.23 / 0.37 / 0.30 / 0.31 / 0.39 / 0.48
+  β = 1.0  top-5 0.47   MRR 0.423  R@1 0.36  R@10 0.52  R@30 0.58  | MRR h1..h6: 0.30 / 0.41 / 0.37 / 0.40 / 0.51 / 0.54
+  β = 1.5  top-5 0.52   MRR 0.435  R@1 0.38  R@10 0.57  R@30 0.59  | MRR h1..h6: 0.30 / 0.40 / 0.38 / 0.44 / 0.53 / 0.55
+  β = 2.0  top-5 0.53   MRR 0.443  R@1 0.38  R@10 0.58  R@30 0.60  | MRR h1..h6: 0.31 / 0.41 / 0.40 / 0.44 / 0.53 / 0.56
