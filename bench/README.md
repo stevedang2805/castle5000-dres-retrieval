@@ -109,5 +109,8 @@ với `--text-cache bench/colab_20261203_v2/text_cache_v2.npz` (vector câu SigL
 | `python bench/rerank_qwen3vl.py candidates / score / eval` | Qwen3-VL-Reranker (cross-encoder) chấm top-K; `eval --scores <file> --k 10` đo mọi file điểm cùng định dạng |
 | `python bench/count_window_eval.py --text-cache …` | cửa sổ đếm người [n−lo, n+hi] × trọng số × n tối thiểu (bộ chỉnh không có câu nói số người → đối chiếu thêm `bench/count_gt.jsonl`) |
 | `python bench/tile_router_eval.py --text-cache …` | router luật cho trọng số ô ảnh (theo câu có nhắc vật / tả người), chọn trên bộ chỉnh |
+| `python bench/qwen_embed.py` (GPU) → `python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model` | nhúng 5.000 ảnh bằng Qwen3-VL-Embedding-2B; đo thay DFN / thêm model thứ 3 |
+| `python bench/combined_eval.py --config … --out-dir bench/combined` (cell 6 `colab_verify.ipynb`) | đo gộp 2/3 model × cửa sổ đếm, xuất ứng viên cho `rerank_qwen3vl.py --dir` |
+| `python bench/verify_ui.py --text-cache …` | lọc theo buổi, số ảnh phải tua, mô phỏng 👍 |
 | `python bench/nnn_eval.py`, `python bench/clean_query_eval.py` | chuẩn hoá hubness NNN; bỏ câu "Sau đó/Trước đó" khỏi phần CLIP |
 | `python bench/vlm_label.py` → `python bench/labels_eval.py --labels …` | (GPU) VLM gắn nhãn JSON từng ảnh → tìm bằng mô tả + luật trên nhãn VLM |

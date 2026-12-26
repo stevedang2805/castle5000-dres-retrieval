@@ -128,6 +128,7 @@ def cmd_eval(a):
 
 
 def main():
+    global OUT
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("candidates")
@@ -147,10 +148,15 @@ def main():
     s.add_argument("--threads", type=int, default=0, help="số luồng CPU (0 = mặc định của torch)")
     s.add_argument("--split", default="", choices=("", "tune", "test"), help="chỉ chấm câu của 1 bộ")
     e = sub.add_parser("eval")
-    e.add_argument("--scores", default=str(OUT / "rerank_scores_Qwen3-VL-Reranker-2B.json"))
+    e.add_argument("--scores", default="", help="mặc định: <dir>/rerank_scores_Qwen3-VL-Reranker-2B.json")
     e.add_argument("--k", type=int, default=30)
     e.add_argument("--lang", default="vi", choices=("vi", "en"))
+    for p in (c, s, e):
+        p.add_argument("--dir", default=str(OUT), help="thư mục chứa rerank_candidates.json + file điểm")
     a = ap.parse_args()
+    OUT = Path(a.dir)
+    if a.cmd == "eval" and not a.scores:
+        a.scores = str(OUT / "rerank_scores_Qwen3-VL-Reranker-2B.json")
     {"candidates": cmd_candidates, "score": cmd_score, "eval": cmd_eval}[a.cmd](a)
 
 

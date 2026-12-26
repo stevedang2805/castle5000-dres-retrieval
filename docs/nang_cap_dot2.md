@@ -22,15 +22,17 @@ Mọi dòng: chọn trọng số trên bộ chỉnh (24 câu), số báo là c�
 | 8 | Nhãn vật từ vựng mở YOLOE + luật vật | YOLOE (2503.07465) | 0,358 · 0,323 · 0,406 · 0,490 (bộ chỉnh −0,02) | ❌ không bật |
 | 9 | Router: trần oracle (luật / ô ảnh + luật) và router luật thật cho ô ảnh | Adaptive-RAG (ý) | trần 0,363 / 0,419; router thật: bộ chỉnh chọn "không định tuyến" | 📐 / ❌ |
 | 10 | **Qwen3-VL-Reranker-2B xếp hạng lại top-10** (cross-encoder) | arXiv 2601.04720 | **0,371 · 0,333 · 0,417 · —** (bộ chỉnh 0,631 → **0,718**) | ✅ qua cả 2 bộ — chưa tích hợp app |
+| 11 | **Qwen3-VL-Embedding-2B nhúng cả 5.000 ảnh, làm model thứ 3** (25/12, Colab; gốc của lần đo 0,348) | arXiv 2601.04720 | **0,386 · 0,33 · 0,47 · 0,55** (bộ chỉnh 0,632 → **0,670**) | ✅ qua cả 2 bộ — chưa tích hợp app |
 
-**Phần chạy trên GPU (cell 7h)**: Qwen3-VL-Embedding-2B toàn bộ 5.000 ảnh ở 896 px, bản 8B, Qwen3-VL-Reranker-2B,
-VLM gắn nhãn JSON, MetaCLIP 2 giant — script và cell đã sẵn (mục 4), chưa có số.
+**Phần chạy trên GPU**: Qwen3-VL-Embedding-2B toàn bộ 5.000 ảnh đã đo (mục 3.11). Bản 8B, VLM gắn nhãn JSON,
+MetaCLIP 2 giant: script và cell 7h đã sẵn (mục 4), chưa có số.
 
 **Kết luận chính (đưa vào báo cáo):**
 1. **2 nâng cấp có lợi**: (a) luật đếm người [n−1, n] (MRR +0,007, R@1 +0,011, h6 +0,032; không lượt nào tụt) — đã
    đặt trong `config.yaml`; (b) **Qwen3-VL-Reranker-2B xếp lại top-10**: bộ chỉnh 0,631 → 0,718, đề thi 0,350 → 0,371
    (R@1 +0,021) — tăng trên cả hai bộ, nhưng ~60 s/câu trên CPU nên chưa đưa vào app (cần GPU).
-2. Model nhúng "mạnh hơn trên giấy" (Qwen3-VL-Embedding 2 tỷ tham số dùng kiểu cascade, MetaCLIP 2) và nhãn tự động (thuộc tính người SigLIP2,
+2. Qwen3-VL-Embedding-2B có lợi khi **nhúng cả kho** làm model thứ 3 (mục 3.11: 0,348 → 0,386), nhưng hỏng đề thi khi
+   chỉ xếp lại top-30 (mục 3.5). MetaCLIP 2 và nhãn tự động (thuộc tính người SigLIP2,
    YOLOE 4.585 lớp) **không thắng trên đề thi**; Qwen và luật áo còn làm bộ chỉnh tăng nhưng đề thi giảm. Giao thức "chọn
    trên bộ chỉnh, kiểm trên đề thật" đã chặn việc bật nhầm — đây chính là điểm nên nhấn trong báo cáo.
 3. Nút thắt còn lại: **cảnh gần trùng** (cùng người, cùng áo, cách vài phút — mục 3.8) và **recall** (46/96 lượt đáp án
@@ -347,6 +349,23 @@ Chưa bật trong app: trên CPU mất ~60 s/câu (10 cặp) — quá chậm khi
 `docs/ke_hoach_nang_cap_model_truy_van.md`). Đề xuất tích hợp: nút / tuỳ chọn "xếp lại top-10 bằng reranker", chạy sau
 lượt tìm đầu, β = 0,7. Nên thử thêm top-20/30 trên GPU (trần R@30 = 0,521).
 
+### 3.11 Qwen3-VL-Embedding-2B trên toàn bộ 5.000 ảnh (`bench/qwen_embed.py`, `bench/qwen_test.py`, 25/12) — DƯƠNG
+
+Thành viên trong nhóm chạy trên Colab T4: nhúng cả 5.000 ảnh ở cạnh dài 960 px (~25 phút), mã hoá một câu 8 ms. Cùng bộ
+chỉnh, đề thi, vector câu SigLIP2/DFN và quy tắc chọn như các mục trên; số gốc trong lần chạy đó là **0,348** (không
+phải 0,353 — một lượt gần hoà điểm, khác máy). Số đầy đủ: `bench/qwen_test_results.txt`.
+
+| Cấu hình đầy đủ (ô ảnh 0,5 + giờ 2 + số người 1) | Bộ chỉnh MRR | Đề thi MRR | R@1 | R@10 | R@30 |
+|---|---|---|---|---|---|
+| SigLIP2 + DFN (đang dùng) | 0,632 | 0,348 | 0,30 | 0,42 | 0,52 |
+| **SigLIP2 + DFN + Qwen ×1,0 (bộ chỉnh chọn)** | **0,670** | **0,386** | 0,33 | 0,47 | 0,55 |
+| SigLIP2 + Qwen, bỏ DFN (ô ảnh chỉ của SigLIP2) | 0,621 | 0,404 | 0,38 | 0,46 | 0,55 |
+
+- Thêm Qwen làm model thứ 3 tăng trên cả bộ chỉnh lẫn đề thi (37 lượt đáp án lên hạng, 12 tụt, 47 giữ nguyên).
+- Bỏ DFN cho đề thi cao hơn (0,404) nhưng bộ chỉnh thấp hơn gốc → không chọn theo quy tắc.
+- Trái với mục 3.5: cascade trên top-30 (640 px) không kéo được ảnh ngoài top-30 vào; nhúng cả kho ở 960 px thì được.
+- Chưa đưa vào app và `config.yaml`. Chưa đo chung với reranker (3.10) và cửa sổ đếm mới (3.6): **không cộng dồn** số.
+
 ## 4. Phần cần GPU — cell 7h trên Colab
 
 Máy cá nhân không có GPU rời nên model 2B chỉ chạy được ở ảnh 640 px (chậm) và không chạy nổi bản 8B / reranker /
@@ -371,9 +390,9 @@ dùng — trên đề thi 50/96 lượt có đáp án trong top-30 (= trần c�
 
 - **Mục "Nâng cấp sau cuộc thi" của báo cáo** nên có 1 bảng duy nhất: kỹ thuật → paper → đo trên đề thật (MRR, R@1,
   R@10, R@30) → bật/không bật. Kết quả âm (NNN, bỏ câu "Sau đó") giữ lại trong bảng — thầy hỏi "đã thử gì" thì có số.
-- **Câu trả lời cho "sao không dùng model vài tỷ tham số?"**: đã dùng (Qwen3-VL-Embedding-2B, MetaCLIP 2) và đo trên đề
-  thật; trình bày đúng số đo, kể cả khi model lớn không thắng ensemble CLIP — paper đo trên ảnh mạng (MMEB), đề CASTLE là
-  ảnh camera cố định trong nhà, nhiều chi tiết nhỏ.
+- **Câu trả lời cho "sao không dùng model vài tỷ tham số?"**: đã đo Qwen3-VL-Embedding-2B. Nhúng cả kho và làm model
+  thứ 3 thì có lợi (0,348 → 0,386, mục 3.11); chỉ xếp lại top-30 hoặc MetaCLIP 2 B/16 thì không. Nói rõ là chưa đưa
+  vào app.
 - **Câu trả lời cho "rule-based?"**: hiện bộ luật (`src/rules.py`) như một tầng trung gian giữa câu tiếng Việt và
   nhãn máy gắn: câu nói gì thì kiểm đúng cái đó, giải thích được từng điểm cộng; định tuyến = chỉ bật luật khi câu nhắc.
 - **Câu trả lời cho "dùng model mạnh gắn nhãn ảnh / đồ vật / người?"**: đã gắn nhãn toàn bộ 5.000 ảnh bằng YOLOE
