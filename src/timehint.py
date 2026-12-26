@@ -69,6 +69,17 @@ def parse_hours(text: str) -> tuple[list[int], list[str]]:
     return sorted(hours), found
 
 
+# Ô "🌤️ Buổi" trong app: cùng khoảng giờ với cụm chữ ở trên (để chọn tay = gõ "buổi …" trong câu)
+PARTS = {"Sáng (08–11)": (8, 11), "Trưa (11–14)": (11, 14), "Chiều (13–17)": (13, 17), "Tối (18–20)": (18, 20)}
+
+
+def part_hours(parts, available=None) -> list[str]:
+    """['Sáng (08–11)', 'Tối (18–20)'] -> ['08', '09', '10', '11', '18', '19', '20'] (chỉ giữ giờ có trong `available`)."""
+    hs = sorted({h for p in (parts or []) if p in PARTS for h in range(PARTS[p][0], PARTS[p][1] + 1)})
+    out = [f"{h:02d}" for h in hs]
+    return [h for h in out if available is None or h in set(available)]
+
+
 def hour_label(hours: list[int]) -> str:
     """[8, 9, 10, 11, 19, 20] -> '08–11, 19–20'."""
     if not hours:
@@ -105,6 +116,8 @@ def parse_count_range(text: str) -> tuple[int, int] | None:
 
 
 def mentioned_count(text: str) -> int | None:
-    """'Có 10 người trong bức ảnh' -> 10 (để gợi ý lọc theo số người)."""
-    m = re.search(r"(\d{1,2})\s*(?:người|people|persons|men|women)\b", _nfc(text))
-    return int(m.group(1)) if m else None
+    """'Có 10 người trong bức ảnh' -> 10 (để gợi ý lọc theo số người).
+    Câu có nhiều số ('1 người đàn ông nâng máy tính… Có 4 người trong bức ảnh') -> lấy số LỚN NHẤT: số nhỏ thường là
+    một nhóm con (1 người đàn ông, 2 người mặc áo xanh), tổng số người trong ảnh không nhỏ hơn nhóm con."""
+    ms = re.findall(r"(\d{1,2})\s*(?:người|people|persons|men|women)\b", _nfc(text))
+    return max(int(m) for m in ms) if ms else None

@@ -19,11 +19,13 @@ import gradio as gr
 from PIL import Image
 
 from src import chain
+from src import timeline as TL
+from src import router as rt
 from src import translate as tr
 from src.config import load_config
 from src.dres import DRESClient, Formatter
 from src.search import SearchEngine, add_count_prior, add_person_scores
-from src.timehint import hour_label, mentioned_count, parse_count_range, parse_hours
+from src.timehint import PARTS, hour_label, mentioned_count, parse_count_range, part_hours, parse_hours
 from src.vlm import _is_vietnamese as _is_vi
 
 ap = argparse.ArgumentParser()
@@ -115,6 +117,22 @@ def _pregen_thumbs():
 
 
 _PCNT = {"arr": None, "tried": False}
+
+
+_RULES = {"tried": False, "obj": None}
+
+
+def rule_boost():
+    """Bộ chấm theo luật (src/rules.py RuleBoost) — chỉ nạp khi config search.rule_weights có trọng số khác 0."""
+    if not _RULES["tried"]:
+        _RULES["tried"] = True
+        try:
+            from src.rules import RuleBoost
+
+            _RULES["obj"] = RuleBoost(CFG["index_dir"], ENGINE.N)
+        except Exception as e:
+            print("[rule_weights]", e)
+    return _RULES["obj"]
 
 
 def person_counts():
@@ -250,6 +268,7 @@ def do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, u
                "filter": {"videos": videos or "", "batches": batches or ""}, "dedup": bool(dedup),
                "retranslate": bool(retranslate), "top30": [ENGINE.meta.stem.iat[r] for r in rows[:30]],
                "hours": _hour_hint((vi or en or "").strip(), (next_vi or "").strip(), use_hours)[0],
+               "router": rt.plan((vi or en or "").strip()).summary(),
                "people": (people or "").strip(),
                "feedback": {"pos": len(fb_pos or []), "neg": len(fb_neg or [])}, "status": status[:300]})
     else:
@@ -273,6 +292,7 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
         pnote += (f" 💡 Câu nhắc {n_say} người → thử ô '👤 Số người' = {max(n_say - 3, 1)}-{n_say + 1} "
                   f"(máy đếm thường thiếu 1–3 người).")
     chaining = _is_chain(vi, next_vi)
+    pnote += rt.plan(vi or en).notes(skip_chain=chaining)  # bộ điều phối mức 0: chỉ GỢI Ý (chuỗi / ảnh đầu-cuối / phủ định)
     fallback = ""
     if chaining:
         try:
@@ -295,7 +315,17 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
             print("[person_weight]", e)
     cw = float(CFG.get("search", {}).get("count_prior", 0) or 0)
     if cw and not (people or "").strip():  # câu nói 'n người' (n lớn) -> ưu tiên ảnh máy đếm gần n; mặc định tắt (0)
-        sA = add_count_prior(sA, person_counts(), n_say, cw)
+        lo, hi = (CFG.get("search", {}).get("count_window") or [3, 1])[:2]
+        sA = add_count_prior(sA, person_counts(), n_say, cw, lo=int(lo), hi=int(hi))
+    rw = {k: v for k, v in (CFG.get("search", {}).get("rule_weights") or {}).items() if v}
+    rnote = ""
+    if rw and rule_boost() is not None:  # luật: nam/nữ, màu áo, vật (COCO + YOLOE) — mặc định tắt ({})
+        try:
+            add, understood = rule_boost().scores(vi or "", rw)
+            sA = sA + add
+            rnote = f" 🧩 Luật hiểu được: {understood}." if understood else ""
+        except Exception as e:
+            print("[rule_weights]", e)
     sA = ENGINE.refine(sA, mask, gap=int(gap))  # PRF + làm mượt thời gian theo config (search.prf_weight / smooth_gamma), mặc định tắt
     fbw = float(CFG.get("search", {}).get("feedback_weight", 0) or 0)
     fnote = ""
@@ -304,7 +334,7 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
         fnote = f" 👍 Đã tính {len(fb_pos or [])} ảnh thích" + (f", 👎 {len(fb_neg or [])} ảnh loại" if fb_neg else "") + "."
     rows, items = _ranked(sA, k, mask, dedup, gap)
     status = f"{len(rows)} {'sự kiện' if dedup else 'kết quả'} ({time.time() - t0:.2f}s)"
-    return en_show, items, rows, status + note + fallback + hnote + pnote + fnote
+    return en_show, items, rows, status + note + fallback + hnote + pnote + fnote + rnote
 
 
 def _chain_search(vi, en, next_vi, max_gap, mask, k, split, dedup, gap, retranslate, t0, hrs=(), hmode=None):
@@ -422,6 +452,14 @@ def select_row(row: int):
     return row, ENGINE.path(row), info_md(row), items, nb, scrub
 
 
+def update_timeline(rows):
+    """Dải thời gian top-60 kết quả theo giờ (src/timeline.py) — chỉ hiển thị, không đổi xếp hạng."""
+    try:
+        return TL.timeline_svg(ENGINE.video, ENGINE.frame, ENGINE.meta.stem.to_numpy(), ENGINE.frames_sorted, rows or [])
+    except Exception as e:  # không để lỗi vẽ làm hỏng lượt tìm
+        return f"<small>(không vẽ được dải thời gian: {e})</small>"
+
+
 def on_select(rows, evt: gr.SelectData):
     if not rows or evt.index is None:
         return [gr.update()] * N_SEL
@@ -504,6 +542,19 @@ def append_hint(vi, hint):
         return gr.update(), ""
     vi = (vi or "").strip()
     return (f"{vi} {hint}".strip() if vi else hint), ""
+
+
+def apply_chain_plan(vi, next_vi):
+    """Nút '🔗 Tìm chuỗi theo gợi ý': tách câu đang gõ thành chuỗi sự kiện (src/router.py, luật mức 0) và điền sẵn 2 ô
+    (sự kiện 1 vào ô truy vấn, các sự kiện sau vào ô 'SAU đó'); rồi app tìm luôn. Không phải chuỗi / ô 'SAU đó' đã có
+    nội dung (người dùng tự chia) thì giữ nguyên."""
+    if (next_vi or "").strip():
+        return gr.update(), gr.update()
+    pl = rt.plan(vi or "")
+    if not pl.is_chain:
+        return gr.update(), gr.update()
+    first, rest = pl.chain_boxes()
+    return first, rest
 
 
 def jump_extent(sel, vi, en, margin, which):
@@ -1272,9 +1323,15 @@ with gr.Blocks(title="DRES Search") as demo:
                                                 scale=2)
                         f_people = gr.Textbox(label="👤 Số người trong ảnh (vd 10 · 8-12 · ≥8)", scale=2,
                                               placeholder="để trống = không lọc")
+                    with gr.Row(equal_height=True):
+                        f_part = gr.Dropdown(choices=list(PARTS), multiselect=True, scale=1,
+                                             label="🌤️ Buổi (chọn nhiều được) → tự điền ô giờ bên cạnh")
+                        f_video = gr.Dropdown(choices=sorted(ENGINE.by_video), multiselect=True, scale=2,
+                                              label="🕒 Chỉ tìm trong giờ (chọn nhiều được · để trống = mọi giờ)")
                     with gr.Row():
                         btn_search = gr.Button("🔎 Tìm", variant="primary")
                         btn_search_en = gr.Button("🔎 Tìm bằng câu EN")
+                        btn_plan_chain = gr.Button("🔗 Tìm chuỗi theo gợi ý")
                     with gr.Accordion("🕒 Duyệt theo giờ — khi tìm bằng chữ không ra", open=False):
                         with gr.Row(equal_height=True):
                             b_hour = gr.Dropdown(choices=sorted(ENGINE.by_video), label="Giờ", scale=1)
@@ -1291,7 +1348,6 @@ with gr.Blocks(title="DRES Search") as demo:
                             max_gap = gr.Number(label="Cách nhau tối đa (frame ≈ giây) khi dòng không mở đầu bằng "
                                                       "'ngay sau đó' (0–10) / 'rồi', 'sau đó' (0–60) / "
                                                       "'một lúc sau' (30–300)", value=60)
-                            f_video = gr.Textbox(label="Chỉ tìm trong giờ/video (vd: 11,13)")
                             f_batch = gr.Textbox(label="Chỉ tìm trong batch (vd: Batch3)")
                         with gr.Row():
                             split = gr.Checkbox(label="Tách câu dài rồi gộp", value=True)
@@ -1306,6 +1362,8 @@ with gr.Blocks(title="DRES Search") as demo:
                             rr_auto = gr.Checkbox(label="Tự kiểm chứng sau mỗi lần tìm", value=False, scale=1)
                     status = gr.Markdown()
                     gallery = gr.Gallery(label="Kết quả", columns=6, height=720, allow_preview=False, interactive=False)
+                    with gr.Accordion("🕒 Kết quả nằm ở giờ nào (dải thời gian)", open=True):
+                        timeline_html = gr.HTML()
                 with gr.Column(scale=2):
                     big = gr.Image(label="Ảnh đang chọn", type="filepath", height=360)
                     scrub = gr.Slider(0, 1, value=0, step=1, label="Tua trong giờ (chọn ảnh trước) · phím ← → = ±1 ảnh, "
@@ -1460,15 +1518,24 @@ with gr.Blocks(title="DRES Search") as demo:
     search_inputs = [q_vi, q_en, q_next, max_gap, f_video, f_batch, topk, split, dedup, gap, use_hours, f_people,
                      fb_pos, fb_neg]
     search_outputs = [q_en, gallery, rows_state, status]
+    f_part.change(lambda p: gr.update(value=part_hours(p, sorted(ENGINE.by_video))), [f_part], [f_video])
     rr_inputs = [rows_state, q_vi, q_en, rr_n, gallery, q_next]
     rr_outputs = [gallery, rows_state, status]
     btn_search.click(lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
     q_vi.submit(lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
     btn_search_en.click(lambda *a: do_search(*a, False), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
-    btn_rr.click(do_rerank, rr_inputs, rr_outputs)
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
+    btn_plan_chain.click(apply_chain_plan, [q_vi, q_next], [q_vi, q_next]).then(
+        lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
+    btn_rr.click(do_rerank, rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
     gallery.select(on_select, [rows_state], sel_outputs)
     nb_gallery.select(on_select, [nb_state], sel_outputs)
     for b, d in nav_btns:
@@ -1476,7 +1543,8 @@ with gr.Blocks(title="DRES Search") as demo:
     scrub.release(scrub_to, [sel_state, scrub], sel_outputs)
     btn_start.click(lambda *a: jump_extent(*a, "start"), [sel_state, q_vi, q_en, ext_margin], sel_outputs)
     btn_end.click(lambda *a: jump_extent(*a, "end"), [sel_state, q_vi, q_en, ext_margin], sel_outputs)
-    btn_sim.click(do_similar, [sel_state, f_video, f_batch, topk, dedup, gap], [gallery, rows_state, status])
+    btn_sim.click(do_similar, [sel_state, f_video, f_batch, topk, dedup, gap], [gallery, rows_state, status]).then(
+        update_timeline, [rows_state], [timeline_html])
     btn_browse.click(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
     b_hour.change(browse_hour, [b_hour, b_step, b_people], [gallery, rows_state, status])
     # ---- phản hồi 👍/👎 + ô "➕ Gợi ý mới"
@@ -1487,10 +1555,12 @@ with gr.Blocks(title="DRES Search") as demo:
     btn_fb_clear.click(fb_clear, None, fb_outputs)
     btn_append_hint.click(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
         lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
     q_hint_new.submit(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
         lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs)
+        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        update_timeline, [rows_state], [timeline_html])
     btn_kis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log, rows_state], [log]).then(
         lambda l: (False, first_line(l)), [log], [override, kis_res])
     demo.load(None, None, None, js=NAV_KEYS_JS)

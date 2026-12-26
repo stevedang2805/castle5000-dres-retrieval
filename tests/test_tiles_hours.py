@@ -5,7 +5,7 @@ import pytest
 
 from build_tiles import tile_boxes
 from src.search import SearchEngine
-from src.timehint import hour_label, parse_hours
+from src.timehint import PARTS, hour_label, parse_hours, part_hours
 
 
 class FakeEnc:
@@ -190,3 +190,20 @@ def test_parse_count_range_and_mention():
     assert parse_count_range("") is None and parse_count_range("nhiều") is None
     assert mentioned_count("Có 10 người trong bức ảnh") == 10 and mentioned_count("2 người đàn ông") == 2
     assert mentioned_count("người đàn ông") is None
+    assert mentioned_count("1 người đàn ông nâng 1 cái máy tính. Có 4 người trong bức ảnh") == 4  # tổng, không phải nhóm con
+
+
+def test_mask_nhan_ca_chuoi_lan_danh_sach(engine):
+    # ô chọn nhiều giờ trả danh sách; ô gõ tay / log cũ là chuỗi; gõ '8' cũng hiểu là '08'
+    assert engine.mask(["19"]).tolist() == [False] * 3 + [True] * 3
+    assert engine.mask("08, 19").all() and engine.mask("8").tolist() == [True] * 3 + [False] * 3
+    assert engine.mask([]) is None and engine.mask("") is None and engine.mask(None) is None
+
+
+def test_part_hours_khop_cum_chu():
+    assert part_hours(["Sáng (08–11)", "Tối (18–20)"]) == ["08", "09", "10", "11", "18", "19", "20"]
+    assert part_hours(["Trưa (11–14)", "Chiều (13–17)"], available=["11", "13", "15"]) == ["11", "13", "15"]
+    assert part_hours(None) == [] and part_hours(["lạ"]) == []
+    # chọn buổi = gõ 'buổi …' trong câu (cùng khoảng giờ với src/timehint.py)
+    for label, phrase in zip(PARTS, ("buổi sáng", "buổi trưa", "buổi chiều", "buổi tối")):
+        assert [int(h) for h in part_hours([label])] == parse_hours(phrase)[0]

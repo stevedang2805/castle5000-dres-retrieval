@@ -92,3 +92,22 @@ Mã hoá chữ (model SigLIP2 + DFN ~8 GB) chỉ cần làm 1 lần trên Colab.
 → chạy lại mọi biến thể (PRF, làm mượt thời gian, số người, giờ, …) trong vài giây. Câu nào chưa có trong cache thì báo lỗi
 kèm cách khắc phục (chạy lại với `--save-text-cache` trên Colab). Chỉnh tham số trên `bench/kis_all.jsonl`, rồi kiểm lại trên
 `bench/kis_official.jsonl` (đừng chỉnh thẳng trên bộ đề thi).
+
+## Nâng cấp đợt 2 (12/12): model vài tỷ tham số, luật, nhãn mở — kết quả ở `docs/nang_cap_dot2.md`
+
+Mọi lệnh dưới đây: chọn trọng số trên `bench/kis_all.jsonl`, báo số trên `bench/kis_official.jsonl`, chạy được trên CPU
+với `--text-cache bench/colab_20261203_v2/text_cache_v2.npz` (vector câu SigLIP2/DFN đã mã hoá sẵn).
+
+| Lệnh | Làm gì / ra file |
+|---|---|
+| `python bench/person_attrs.py --pretrained <siglip2 .bin>` | nhãn zero-shot từng người (giới tính, 15 màu áo, hoạ tiết) → `index/people/attrs_siglip2.npz` |
+| `python bench/yoloe_tags.py --data-root <ảnh> --weights yoloe-11l-seg-pf.pt` | nhãn vật từ vựng mở (4.585 tên) → `index/people/yoloe_objects.csv` (~45 phút CPU) |
+| `python bench/upgrade_v2.py --text-cache …` | lưới luật (gender, cloth, obj, alone, oobj) + model thứ 3 (`--q3-key`); `--oracle [--oracle-tile]` = trần của router; ghi thêm `*_ranks.csv` (hạng từng lượt) |
+| `python bench/build_metaclip2.py --data-root <ảnh>` | MetaCLIP 2 worldwide (đa ngôn ngữ) → `index/emb/metaclip2b16` + vector câu |
+| `python bench/build_qwen3vl.py cand --model <Qwen3-VL-Embedding-2B> --data-root <ảnh>` | Qwen3-VL-Embedding chỉ cho ảnh top-30 (tầng xếp hạng lại, CPU) → `bench/upgrade_v2/rerank_scores_qwen3vl2b.json` |
+| `python bench/build_qwen3vl.py images … --device cuda` | (GPU) nhúng cả 5.000 ảnh → `index/emb/qwen3vl2b*` |
+| `python bench/rerank_qwen3vl.py candidates / score / eval` | Qwen3-VL-Reranker (cross-encoder) chấm top-K; `eval --scores <file> --k 10` đo mọi file điểm cùng định dạng |
+| `python bench/count_window_eval.py --text-cache …` | cửa sổ đếm người [n−lo, n+hi] × trọng số × n tối thiểu (bộ chỉnh không có câu nói số người → đối chiếu thêm `bench/count_gt.jsonl`) |
+| `python bench/tile_router_eval.py --text-cache …` | router luật cho trọng số ô ảnh (theo câu có nhắc vật / tả người), chọn trên bộ chỉnh |
+| `python bench/nnn_eval.py`, `python bench/clean_query_eval.py` | chuẩn hoá hubness NNN; bỏ câu "Sau đó/Trước đó" khỏi phần CLIP |
+| `python bench/vlm_label.py` → `python bench/labels_eval.py --labels …` | (GPU) VLM gắn nhãn JSON từng ảnh → tìm bằng mô tả + luật trên nhãn VLM |
