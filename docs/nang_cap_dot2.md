@@ -23,6 +23,7 @@ Mọi dòng: chọn trọng số trên bộ chỉnh (24 câu), số báo là c�
 | 9 | Router: trần oracle (luật / ô ảnh + luật) và router luật thật cho ô ảnh | Adaptive-RAG (ý) | trần 0,363 / 0,419; router thật: bộ chỉnh chọn "không định tuyến" | 📐 / ❌ |
 | 10 | **Qwen3-VL-Reranker-2B xếp hạng lại top-10** (cross-encoder) | arXiv 2601.04720 | **0,371 · 0,333 · 0,417 · —** (bộ chỉnh 0,631 → **0,718**) | ✅ qua cả 2 bộ — chưa tích hợp app |
 | 11 | **Qwen3-VL-Embedding-2B nhúng cả 5.000 ảnh, làm model thứ 3** (25/12, Colab; gốc của lần đo 0,348) | arXiv 2601.04720 | **0,386 · 0,33 · 0,47 · 0,55** (bộ chỉnh 0,632 → **0,670**) | ✅ qua cả 2 bộ — chưa tích hợp app |
+| 12 | **Gộp: SigLIP2 + DFN + Qwen embedding + cửa sổ đếm mới + Qwen reranker top-10** (28/12, gốc 0,348) | — | **0,414 · 0,365 · 0,479 · —** (bộ chỉnh 0,632 → **0,758**) | ✅ cấu hình tốt nhất đã đo — chưa tích hợp app |
 
 **Phần chạy trên GPU**: Qwen3-VL-Embedding-2B toàn bộ 5.000 ảnh đã đo (mục 3.11). Bản 8B, VLM gắn nhãn JSON,
 MetaCLIP 2 giant: script và cell 7h đã sẵn (mục 4), chưa có số.
@@ -30,7 +31,8 @@ MetaCLIP 2 giant: script và cell 7h đã sẵn (mục 4), chưa có số.
 **Kết luận chính (đưa vào báo cáo):**
 1. **2 nâng cấp có lợi**: (a) luật đếm người [n−1, n] (MRR +0,007, R@1 +0,011, h6 +0,032; không lượt nào tụt) — đã
    đặt trong `config.yaml`; (b) **Qwen3-VL-Reranker-2B xếp lại top-10**: bộ chỉnh 0,631 → 0,718, đề thi 0,350 → 0,371
-   (R@1 +0,021) — tăng trên cả hai bộ, nhưng ~60 s/câu trên CPU nên chưa đưa vào app (cần GPU).
+   (R@1 +0,021) — tăng trên cả hai bộ; ~60 s/câu trên CPU, ~2,6 s trên T4, chưa đưa vào app. **Gộp tất cả với Qwen
+   embedding: đề thi 0,348 → 0,414** (mục 3.12).
 2. Qwen3-VL-Embedding-2B có lợi khi **nhúng cả kho** làm model thứ 3 (mục 3.11: 0,348 → 0,386), nhưng hỏng đề thi khi
    chỉ xếp lại top-30 (mục 3.5). MetaCLIP 2 và nhãn tự động (thuộc tính người SigLIP2,
    YOLOE 4.585 lớp) **không thắng trên đề thi**; Qwen và luật áo còn làm bộ chỉnh tăng nhưng đề thi giảm. Giao thức "chọn
@@ -364,7 +366,28 @@ phải 0,353 — một lượt gần hoà điểm, khác máy). Số đầy đ�
 - Thêm Qwen làm model thứ 3 tăng trên cả bộ chỉnh lẫn đề thi (37 lượt đáp án lên hạng, 12 tụt, 47 giữ nguyên).
 - Bỏ DFN cho đề thi cao hơn (0,404) nhưng bộ chỉnh thấp hơn gốc → không chọn theo quy tắc.
 - Trái với mục 3.5: cascade trên top-30 (640 px) không kéo được ảnh ngoài top-30 vào; nhúng cả kho ở 960 px thì được.
-- Chưa đưa vào app và `config.yaml`. Chưa đo chung với reranker (3.10) và cửa sổ đếm mới (3.6): **không cộng dồn** số.
+- Chưa đưa vào app và `config.yaml`. Số đo chung với reranker và cửa sổ đếm mới: mục 3.12.
+
+### 3.12 Đo gộp trên cùng một chỉ mục (`bench/combined_eval.py`, Colab T4, 28/12) — DƯƠNG
+
+Chạy lại từ đầu trên Colab: nhúng 5.000 ảnh 25 phút, số ở mục 3.11 tái lập đúng (0,348 / 0,386 / 0,404). Số đầy đủ:
+`bench/combined_results.txt`.
+
+| Cấu hình | Bộ chỉnh MRR | Đề thi MRR | R@1 | R@5 | R@10 |
+|---|---|---|---|---|---|
+| SigLIP2 + DFN, cửa sổ đếm cũ (gốc) | 0,632 | 0,348 | 0,302 | 0,375 | 0,417 |
+| + cửa sổ đếm mới [n−1, n] | 0,632 | 0,355 | 0,312 | 0,375 | 0,427 |
+| + Qwen embedding ×1 | 0,670 | 0,388 | 0,333 | 0,427 | 0,479 |
+| **+ Qwen reranker top-10, β = 0,6** | **0,758** | **0,414** | **0,365** | **0,448** | 0,479 |
+
+- Độ sâu top-10 và β = 0,6 đều chọn trên bộ chỉnh (top-20: 0,737, top-30: 0,746). Dòng cuối tính MRR trong top-30 (trước khi
+  xếp lại là 0,385 theo cách tính này), nên mức tăng do reranker là 0,385 → 0,414.
+- Khi đã có Qwen, cửa sổ đếm mới chỉ thêm 0,002 (0,386 → 0,388), coi như ngang nhau.
+- Chọn lại trọng số ô ảnh / giờ / số người cho 3 model: bộ chỉnh 0,692 nhưng đề thi 0,373, thấp hơn giữ nguyên trọng số
+  (0,388) → dấu hiệu khớp quá mức với 24 câu. Giữ trọng số cũ là quyết định có trước lần đo (ghi trong script), nhưng
+  nếu áp quy tắc "chọn trên bộ chỉnh" cho cả các trọng số này thì số phải báo là 0,373.
+- Từng mốc gợi ý sau rerank: 0,263 / 0,442 / 0,328 / 0,469 / 0,473 / 0,506; h3 giảm (0,358 → 0,328), h1 và h6 không đổi.
+- Tốc độ trên T4 (fp16): 0,26 s/cặp, tức khoảng 2,6 s cho top-10. Chưa đưa vào app.
 
 ## 4. Phần cần GPU — cell 7h trên Colab
 

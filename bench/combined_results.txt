@@ -1,0 +1,18 @@
+Đo gộp 28/12/2026, Colab T4, cùng một chỉ mục (bench/combined_eval.py + bench/rerank_qwen3vl.py --dtype float16 --k 30 --batch 8)
+q = trọng số Qwen; [lo,hi] = cửa sổ đếm người [n-lo, n+hi]
+
+1) Tìm kiếm (MRR tính trong top-300)
+2 model, cửa sổ đếm cũ [3,1]   CHỈNH MRR 0.632 | KIỂM MRR 0.348  R@1 0.302  R@5 0.375  R@10 0.417  R@30 0.521   q=0.0 tile=0.5 hour=2.0 count=1.0
+2 model, cửa sổ đếm mới [1,0]  CHỈNH MRR 0.632 | KIỂM MRR 0.355  R@1 0.312  R@5 0.375  R@10 0.427  R@30 0.521   q=0.0 tile=0.5 hour=2.0 count=1.0
+3 model, cửa sổ đếm cũ [3,1]   CHỈNH MRR 0.670 | KIỂM MRR 0.386  R@1 0.333  R@5 0.427  R@10 0.469  R@30 0.552   q=1.0 tile=0.5 hour=2.0 count=1.0
+3 model, cửa sổ đếm mới [1,0]  CHỈNH MRR 0.670 | KIỂM MRR 0.388  R@1 0.333  R@5 0.427  R@10 0.479  R@30 0.552   q=1.0 tile=0.5 hour=2.0 count=1.0
+3 model, trọng số chọn lại     CHỈNH MRR 0.692 | KIỂM MRR 0.373  R@1 0.323  R@5 0.417  R@10 0.469  R@30 0.531   q=1.0 tile=0.25 hour=2.0 count=0.0
+
+2) Reranker trên cấu hình "3 model, cửa sổ đếm mới" (MRR tính trong top-30), 0.26 s/cặp
+trước rerank                   CHỈNH MRR 0.669 | KIỂM MRR 0.385  R@1 0.333  R@5 0.427  R@10 0.479 | h1..h6 0.263 0.390 0.358 0.374 0.421 0.506
+top-10, β=0.6 (chọn bộ chỉnh)  CHỈNH MRR 0.758 | KIỂM MRR 0.414  R@1 0.365  R@5 0.448  R@10 0.479 | h1..h6 0.263 0.442 0.328 0.469 0.473 0.506
+top-10, chỉ rerank             CHỈNH MRR 0.717 | KIỂM MRR 0.405  R@1 0.354  R@5 0.458  R@10 0.479 | h1..h6 0.284 0.392 0.339 0.469 0.473 0.476
+top-20, β=0.6 (chọn bộ chỉnh)  CHỈNH MRR 0.737 | KIỂM MRR 0.412  R@1 0.365  R@5 0.448  R@10 0.469 | h1..h6 0.266 0.442 0.358 0.427 0.472 0.504
+top-20, chỉ rerank             CHỈNH MRR 0.684 | KIỂM MRR 0.390  R@1 0.344  R@5 0.448  R@10 0.469 | h1..h6 0.289 0.321 0.349 0.438 0.473 0.473
+top-30, β=0.8 (chọn bộ chỉnh)  CHỈNH MRR 0.746 | KIỂM MRR 0.394  R@1 0.333  R@5 0.458  R@10 0.479 | h1..h6 0.225 0.362 0.366 0.438 0.502 0.472
+top-30, chỉ rerank             CHỈNH MRR 0.712 | KIỂM MRR 0.382  R@1 0.323  R@5 0.448  R@10 0.490 | h1..h6 0.238 0.323 0.352 0.438 0.471 0.472

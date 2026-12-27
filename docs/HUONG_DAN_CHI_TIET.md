@@ -218,7 +218,9 @@ bảng số và cách tái lập: `docs/TONG_HOP_CHO_TEAM.md` mục 8 và 11.
 
 Sau đợt 2 (25/12): **Qwen3-VL-Embedding-2B trên cả 5.000 ảnh** làm model thứ 3 → đề thi 0.348 → **0.386**, bộ chỉnh 0.632 → 0.670 (`bench/qwen_test_results.txt`); chưa đưa vào app.
 
-Còn có thể làm: đo gộp Qwen + reranker + cửa sổ đếm mới trên cùng một chỉ mục; chỉnh lại trọng số ô ảnh / giờ / số người cho cấu hình 3 model; đưa Qwen vào app (GPU); model lớn hơn (`docs/ke_hoach_nang_cap_model_truy_van.md`).
+Đo gộp 28/12 trên cùng một chỉ mục: 3 model + cửa sổ đếm mới + reranker top-10 → đề thi 0.348 → **0.414** (`bench/combined_results.txt`).
+
+Còn có thể làm: đưa Qwen embedding + reranker vào app (GPU); model lớn hơn (`docs/ke_hoach_nang_cap_model_truy_van.md`).
 
 ## Cấu trúc
 

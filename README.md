@@ -24,8 +24,8 @@ rồi nộp đáp án lên máy chủ **DRES** của cuộc thi.
 - **Giao diện:** Gradio, hai tab KIS và QA; lớp bảo vệ chặn nộp trùng, nộp nhầm loại task, nộp QA khi bài trước còn chờ chấm.
 - **Kết quả buổi thi 01/12/2026:** 7/16 câu KIS, 6/6 câu QA, hạng 13/16. Sau thi, đo trên chính 96 truy vấn của đề thi:
   MRR 0.245 → **0.348** (R@30 0.40 → 0.52); thêm Qwen3-VL-Embedding-2B làm mô hình thứ ba: **0.386** (chưa đưa vào app).
-- **Đo thêm đợt 2** ([docs/nang_cap_dot2.md](docs/nang_cap_dot2.md), trên chỉ mục máy cá nhân): Qwen3-VL-Reranker xếp lại top-10
-  0.350 → 0.371 (chưa vào app), cửa sổ đếm người hẹp hơn 0.353 → 0.360; các thử nghiệm khác không có lợi.
+- **Đo gộp 28/12** ([docs/nang_cap_dot2.md](docs/nang_cap_dot2.md) mục 3.12): thêm cửa sổ đếm người hẹp hơn và Qwen3-VL-Reranker-2B xếp
+  lại top-10 → MRR **0.414** (gốc 0.348; chưa đưa vào app); các thử nghiệm khác trong đợt 2 không có lợi.
 
 ```
  Colab GPU (một lần)                                  Máy cá nhân hoặc Colab
