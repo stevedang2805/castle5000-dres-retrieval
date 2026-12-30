@@ -10,7 +10,7 @@ A. TÌM BẰNG CHỨNG: ảnh đáp án (± gap frame) đứng thứ mấy khi t
 B. ĐẾM NGƯỜI (YOLO, không cần GPU): đếm trên ảnh bằng chứng ở nhiều ngưỡng conf; biến thể "max khung lân cận".
 C. VLM (tuỳ chọn): hỏi Qwen-VL với (i) ảnh bằng chứng đúng (trần trên), (ii) top-1, (iii) top-3 ảnh tìm được
    từ mô tả tự tách; chấm 'đúng' (khớp đáp án chấp nhận) và 'nộp được' (đúng + ≤5 từ, nộp nguyên văn).
-Giới hạn: 36 câu do Claude tự đặt & tự kiểm bằng mắt — KHÔNG phải câu hỏi của ban tổ chức.
+Giới hạn: 36 câu tự soạn có công cụ AI hỗ trợ, kiểm bằng mắt — KHÔNG phải câu hỏi của ban tổ chức.
 """
 from __future__ import annotations
 
@@ -62,6 +62,8 @@ def main():
     ap.add_argument("--gap", type=int, default=30)
     ap.add_argument("--vlm", action="store_true", help="chạy phần C (cần GPU + Qwen-VL)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--save-ret", default=None,
+                    help="ghi 10 ảnh tìm được đầu tiên (mô tả tự tách) của từng câu ra .json")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
@@ -116,6 +118,12 @@ def main():
         print(f"{name:<20} R@1 {m['R@1']:.2f} R@5 {m['R@5']:.2f} R@10 {m['R@10']:.2f} R@20 {m['R@20']:.2f} "
               f"MRR {m['MRR']:.3f} | {np.mean(lat) * 1000:.0f} ms | " + rows_out[-1]["chi tiết"])
     print(f"({len(sc)} câu có cảnh cụ thể; {len(items) - len(sc)} câu thuộc tính tĩnh không cần tìm)")
+    if args.save_ret:
+        stems_all = list(eng.meta.stem)
+        Path(args.save_ret).write_text(json.dumps(
+            {i: [stems_all[r] for r in ev[:10]] for (n, i), ev in ret_cache.items() if n == "tự tách từ câu hỏi"},
+            ensure_ascii=False), encoding="utf-8")
+        print("ảnh tìm được ->", args.save_ret)
 
     # ---------------- B. đếm người bằng YOLO
     pfile = Path(cfg["index_dir"]) / "people" / "people.csv"

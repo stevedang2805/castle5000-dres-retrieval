@@ -4,7 +4,7 @@ LUYỆN riêng cho xếp hạng, chỉ 1 lượt forward/ảnh (không sinh ch�
 
 Bước 1 (CPU, máy nào cũng được): ghi danh sách ứng viên top-K của cấu hình đang dùng cho mọi câu của bộ đo
     python bench/rerank_qwen3vl.py candidates --text-cache bench/colab_20261203_v2/text_cache_v2.npz --k 30
-Bước 2 (GPU Colab — cell 7h; CPU cũng chạy được nhưng ~3–5 s/cặp): chấm điểm từng cặp (câu, ảnh)
+Bước 2 (GPU Colab; CPU cũng chạy được nhưng ~3–5 s/cặp): chấm điểm từng cặp (câu, ảnh)
     python bench/rerank_qwen3vl.py score --data-root /content/data --device cuda
 Bước 3 (CPU): gộp điểm rerank vào điểm cũ, chọn trọng số trên bộ chỉnh, báo trên đề thi
     python bench/rerank_qwen3vl.py eval
@@ -22,7 +22,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-OUT = Path("bench/upgrade_v2")
+OUT = Path("bench/rerank")
+CHOSEN = {"tile": 0.5, "hour": 2.0, "count": 1.0, "person": 0.0}  # trọng số đang dùng (config.yaml)
 PROMPT = "Retrieve images that match the user's description of a scene."
 
 
@@ -43,7 +44,6 @@ def _engine(text_cache):
 
 def cmd_candidates(a):
     from ablation import score
-    from upgrade_v2 import CHOSEN
 
     eng, tr, people, pc, components = _engine(a.text_cache)
     stems, rel = eng.meta.stem.to_numpy(), eng.meta.relpath.to_numpy()
@@ -64,32 +64,60 @@ def cmd_candidates(a):
 def cmd_score(a):
     import torch
     from PIL import Image
-    from sentence_transformers import CrossEncoder
+
+    from src.qwen_vl import load_reranker
 
     td = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[a.dtype]
     if a.device == "cpu" and a.threads:
         torch.set_num_threads(a.threads)
-    model = CrossEncoder(a.model, device=a.device, model_kwargs={"torch_dtype": td})
     data = json.loads((OUT / "rerank_candidates.json").read_text(encoding="utf-8"))
+    if a.split:
+        data = [q for q in data if q["split"] in a.split.split(",")]
+    if a.order:
+        rank = {s: i for i, s in enumerate(a.order.split(","))}
+        data = sorted(data, key=lambda q: rank.get(q["split"], len(rank)))
     dst = OUT / f"rerank_scores_{Path(a.model).name}.json"
     done = json.loads(dst.read_text(encoding="utf-8")) if dst.exists() else {}
-    t0, n = time.time(), 0
-    for q in data:
+    old = json.loads(Path(a.reuse).read_text(encoding="utf-8")) if a.reuse else {}
+    check = json.loads(Path(a.check).read_text(encoding="utf-8")) if a.check else {}
+    todo = [q for q in data if q["id"] + "|" + a.lang not in done]
+    print(f"[rerank] {len(data)} câu, đã chấm sẵn {len(data) - len(todo)}, lần này chấm {min(len(todo), a.limit or 10 ** 9)}", flush=True)
+    todo = todo[:a.limit or None]
+    if not todo:
+        return
+    model = load_reranker(a.model, td, a.quant, a.device)
+    t0, n, rho = time.time(), 0, []
+    for i, q in enumerate(todo, 1):
         key = f"{q['id']}|{a.lang}"
-        if key in done or (a.split and q["split"] != a.split):
-            continue
         text = {"vi": q["vi"], "en": q["en"] or q["vi"]}[a.lang]
+        have = old.get(key, {})
+        need = [c for c in q["cand"][:a.k] if c[1] not in have]
         ims = []
-        for _, _, rel, _ in q["cand"][:a.k]:
+        for _, _, rel, _ in need:
             im = Image.open(Path(a.data_root) / rel).convert("RGB")
             im.thumbnail((a.max_side, a.max_side))
             ims.append(im)
         s = model.predict([(text, im) for im in ims], prompt=PROMPT, batch_size=a.batch,
-                          activation_fn=torch.nn.Sigmoid(), show_progress_bar=False)
-        done[key] = {c[1]: float(v) for c, v in zip(q["cand"][:a.k], s)}
+                          activation_fn=torch.nn.Sigmoid(), show_progress_bar=False) if ims else []
+        new = {c[1]: float(v) for c, v in zip(need, s)}
+        if not np.isfinite(list(new.values())).all():
+            sys.exit(f"[rerank] {key}: điểm NaN -> dừng, không ghi câu này")
+        done[key] = {c[1]: new.get(c[1], have.get(c[1])) for c in q["cand"][:a.k]}
         n += len(ims)
-        dst.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
-        print(f"[rerank] {len(done)}/{len(data)} câu — {(time.time() - t0) / n:.2f} s/cặp", flush=True)
+        tmp = dst.with_suffix(".tmp")  # ghi xong mới đổi tên: bị ngắt giữa chừng không hỏng phần đã chấm
+        tmp.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(dst)
+        r = (time.time() - t0) / max(n, 1)
+        print(f"[rerank] {i}/{len(todo)} câu — {r:.2f} s/cặp — còn ~{r * n / i * (len(todo) - i) / 60:.0f} phút", flush=True)
+        if a.show:  # máy không có chỗ lưu bền: điểm nằm luôn trong output của ô (bench/gop_8b.py đọc lại được)
+            print(f"#DIEM {key} " + ",".join(f"{c[1]}={done[key][c[1]]:.4g}" for c in q["cand"][:a.k]) + " #", flush=True)
+        both = [s for s in done[key] if s in check.get(key, {})]
+        if len(both) >= 4 and len(rho) < 5:  # so nhanh với model đã đo: sai cách nạp / sai mẫu câu thì tương quan ≈ 0
+            rk = lambda x: np.argsort(np.argsort(x))  # noqa: E731
+            rho.append(np.corrcoef(rk([done[key][s] for s in both]), rk([check[key][s] for s in both]))[0, 1])
+            print(f"[rerank] tương quan hạng với bản đã đo: {np.mean(rho):+.2f} ({len(rho)} câu)", flush=True)
+            if len(rho) == 5 and np.mean(rho) < 0.1:
+                sys.exit("[rerank] điểm gần như ngẫu nhiên so với bản đã đo -> dừng để kiểm tra cách nạp model")
     print(f"[rerank] xong -> {dst}")
 
 
@@ -139,14 +167,20 @@ def main():
     s = sub.add_parser("score")
     s.add_argument("--model", default="Qwen/Qwen3-VL-Reranker-2B")
     s.add_argument("--data-root", required=True)
-    s.add_argument("--device", default="cuda")
+    s.add_argument("--device", default="cuda", help="cuda | cpu | auto = chia model ra mọi GPU (bản 8B không nén trên 2 T4)")
     s.add_argument("--dtype", default="float32", choices=("float32", "float16", "bfloat16"))
     s.add_argument("--k", type=int, default=30)
     s.add_argument("--batch", type=int, default=4)
     s.add_argument("--max-side", type=int, default=896)
     s.add_argument("--lang", default="vi", choices=("vi", "en"))
     s.add_argument("--threads", type=int, default=0, help="số luồng CPU (0 = mặc định của torch)")
-    s.add_argument("--split", default="", choices=("", "tune", "test"), help="chỉ chấm câu của 1 bộ")
+    s.add_argument("--split", default="", help="chỉ chấm câu của các bộ này, vd dev hoặc test,tune (chia việc cho nhiều máy)")
+    s.add_argument("--limit", type=int, default=0, help="chỉ chấm bấy nhiêu câu (chạy thử)")
+    s.add_argument("--check", default="", help="file điểm của model đã đo: in tương quan hạng ở 5 câu đầu, ≈ 0 thì dừng")
+    s.add_argument("--show", action="store_true", help="in điểm từng câu ra màn hình (dòng #DIEM) để không mất khi máy bị thu hồi")
+    s.add_argument("--reuse", default="", help="file điểm cũ (cùng model, cùng câu): cặp nào đã có thì không chấm lại")
+    s.add_argument("--quant", default="", choices=("", "4bit"), help="4bit: nạp bản 8B (~17 GB ở fp16) vừa T4 15 GB")
+    s.add_argument("--order", default="", help="chấm theo thứ tự bộ, vd test,tune,dev (bị ngắt vẫn có đủ bộ quan trọng nhất)")
     e = sub.add_parser("eval")
     e.add_argument("--scores", default="", help="mặc định: <dir>/rerank_scores_Qwen3-VL-Reranker-2B.json")
     e.add_argument("--k", type=int, default=30)

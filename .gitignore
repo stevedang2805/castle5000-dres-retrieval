@@ -8,3 +8,4 @@ bench/results_*.csv
 *.pt
 *.zip
 .ipynb_checkpoints/
+bench/dot4/cau_8b.npz

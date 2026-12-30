@@ -2,7 +2,7 @@
 
 Ý tưởng lấy từ bài giảng (Buổi 2 tr.42, Buổi 5 tr.58 MemoriEase, Tuần 8 tr.19, Tuần 9 tr.29): tách câu tự nhiên thành
 bộ lọc/hành động có cấu trúc. Mức 0 chỉ dùng regex — chạy tức thì, kiểm thử được, KHÔNG tự nộp, KHÔNG đổi điểm tìm kiếm:
-app chỉ hiện gợi ý ở dòng trạng thái (và có nút điền sẵn ô chuỗi). docs/doi_chieu_bai_giang.md mục 3 mô tả mức 1 (SLM điền JSON).
+app chỉ hiện gợi ý ở dòng trạng thái (và có nút điền sẵn ô chuỗi).
 
 Plan gồm:
 - hours / people: đã có sẵn ở app (src/timehint.py); chép vào kế hoạch cho đủ bộ, không nhắc lại ở notes().

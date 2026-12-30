@@ -1,0 +1,209 @@
+Kết quả in ra của lần chạy T4 sáng 30/12/2026 (đã bỏ thanh tiến độ, cảnh báo và thông báo lỗi dài). Đọc kèm docs/nang_cap_dot4.md.
+
+##### 1. Tìm bằng mô tả ảnh do mô hình thương mại viết qua API (1.483 ảnh)
+[mô tả] --subset: chỉ xếp hạng trong 2140/5000 ảnh có mô tả, giữ 60 câu (dev 33 câu / 11 cảnh, tune 3 câu / 3 cảnh, test 24 câu / 4 cảnh)
+[mô tả] 2140/5000 ảnh có mô tả riêng (hoặc của khung y hệt), 1789 ảnh mượn
+3 model (chưa mô tả)                         dev 0.324 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71) | sự kiện dev 0.379 tune 1.000 test 0.533
+ + 0.25·bm25                                 dev 0.333 (R1 0.27 R10 0.48 R30 0.61 R100 0.79) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.519 (R1 0.50 R10 0.58 R30 0.58 R100 0.71)
+ + 0.5·bm25                                  dev 0.296 (R1 0.18 R10 0.48 R30 0.58 R100 0.82) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.496 (R1 0.46 R10 0.58 R30 0.62 R100 0.71)
+ + 1.0·bm25                                  dev 0.324 (R1 0.21 R10 0.48 R30 0.55 R100 0.76) | tune 0.722 (R1 0.67 R10 1.00 R30 1.00 R100 1.00) | test 0.458 (R1 0.42 R10 0.50 R30 0.62 R100 0.71)
+ + 1.5·bm25                                  dev 0.302 (R1 0.15 R10 0.48 R30 0.55 R100 0.73) | tune 0.685 (R1 0.67 R10 0.67 R30 1.00 R100 1.00) | test 0.412 (R1 0.38 R10 0.46 R30 0.54 R100 0.71)
+ + 2.0·bm25                                  dev 0.306 (R1 0.18 R10 0.48 R30 0.55 R100 0.73) | tune 0.677 (R1 0.67 R10 0.67 R30 0.67 R100 1.00) | test 0.364 (R1 0.29 R10 0.46 R30 0.46 R100 0.62)
+ + 0.25·capd                                 dev 0.327 (R1 0.27 R10 0.45 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 0.5·capd                                  dev 0.332 (R1 0.27 R10 0.45 R30 0.58 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.524 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 1.0·capd                                  dev 0.309 (R1 0.24 R10 0.52 R30 0.58 R100 0.82) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.528 (R1 0.50 R10 0.58 R30 0.58 R100 0.71)
+ + 1.5·capd                                  dev 0.311 (R1 0.24 R10 0.52 R30 0.61 R100 0.79) | tune 0.833 (R1 0.67 R10 1.00 R30 1.00 R100 1.00) | test 0.546 (R1 0.50 R10 0.58 R30 0.58 R100 0.71)
+ + 2.0·capd                                  dev 0.310 (R1 0.24 R10 0.52 R30 0.61 R100 0.79) | tune 0.833 (R1 0.67 R10 1.00 R30 1.00 R100 1.00) | test 0.538 (R1 0.50 R10 0.58 R30 0.58 R100 0.71)
+ + 0.25·capm                                 dev 0.330 (R1 0.27 R10 0.45 R30 0.58 R100 0.82) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.527 (R1 0.50 R10 0.62 R30 0.62 R100 0.71)
+ + 0.5·capm                                  dev 0.341 (R1 0.27 R10 0.48 R30 0.58 R100 0.88) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.531 (R1 0.50 R10 0.62 R30 0.62 R100 0.71)
+ + 1.0·capm                                  dev 0.354 (R1 0.27 R10 0.55 R30 0.64 R100 0.88) | tune 0.778 (R1 0.67 R10 1.00 R30 1.00 R100 1.00) | test 0.537 (R1 0.50 R10 0.62 R30 0.67 R100 0.75)
+ + 1.5·capm                                  dev 0.349 (R1 0.24 R10 0.58 R30 0.64 R100 0.85) | tune 0.722 (R1 0.67 R10 1.00 R30 1.00 R100 1.00) | test 0.539 (R1 0.50 R10 0.62 R30 0.67 R100 0.79)
+ + 2.0·capm                                  dev 0.387 (R1 0.30 R10 0.58 R30 0.64 R100 0.85) | tune 0.685 (R1 0.67 R10 0.67 R30 1.00 R100 1.00) | test 0.534 (R1 0.50 R10 0.62 R30 0.67 R100 0.83)
+ + 0.25·gen                                  dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 0.5·gen                                   dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 1.0·gen                                   dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 1.5·gen                                   dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 2.0·gen                                   dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 0.25·num                                  dev 0.325 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 0.5·num                                   dev 0.323 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 1.0·num                                   dev 0.320 (R1 0.27 R10 0.45 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 1.5·num                                   dev 0.301 (R1 0.24 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.522 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+ + 2.0·num                                   dev 0.300 (R1 0.24 R10 0.42 R30 0.61 R100 0.73) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.529 (R1 0.50 R10 0.58 R30 0.62 R100 0.71)
+CHỌN trên dev+tune: 0.5·capm + 0.5·num       dev 0.345 (R1 0.27 R10 0.48 R30 0.58 R100 0.85) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.531 (R1 0.50 R10 0.62 R30 0.62 R100 0.71) | sự kiện dev 0.394 tune 1.000 test 0.570
+  chênh MRR trên dev: +0.020 (90%: -0.001 … +0.044)
+  chênh MRR trên test: +0.010 (90%: +0.000 … +0.028)
+  mô tả gán ngẫu nhiên (40 lần) trên dev: trung bình +0.009, cao nhất +0.076 | thật +0.020 -> CHƯA vượt mức nhiễu
+  mô tả gán ngẫu nhiên (40 lần) trên test: trung bình -0.003, cao nhất +0.007 | thật +0.010 -> vượt mức nhiễu
+  KẾT LUẬN: không dùng — phải vượt mức nhiễu trên CẢ dev lẫn đề thi
+
+##### 2. Tab QA — bench/qa_bench.py --vlm (cách tách câu CŨ; chế độ 'từng người — top-1 tìm được' bị dừng giữa chừng)
+=== A. Tìm ảnh bằng chứng (sự kiện gom, ±30 frame) ===
+Loại câu: đúng 35/36
+EN viết tay (trần trên dịch) R@1 0.40 R@5 0.67 R@10 0.73 R@20 0.87 MRR 0.543 | 101 ms | qa01:1 qa02:1 qa03:2 qa04:3 qa05:3 qa06:18 qa07:18 qa08:2 qa12:1 qa13:1 qa14:16 qa15:16 qa16:7 qa17:1 qa18:1 qa19:29 qa20:1 qa21:6 qa22:39 qa_qr:1 qa_tray:2 qa_pineapple:1 qa_yellow_drink:2 qa_crouch_shirt:- qa_pants:68 qa_skirt:1 qa_face_shirt:1 qa_count_one:2 qa_testcard:2 qa_board:1
+mô tả viết tay       R@1 0.43 R@5 0.70 R@10 0.80 R@20 0.83 MRR 0.550 | 335 ms | qa01:1 qa02:1 qa03:1 qa04:1 qa05:1 qa06:3 qa07:3 qa08:4 qa12:1 qa13:2 qa14:28 qa15:28 qa16:7 qa17:1 qa18:1 qa19:4 qa20:4 qa21:19 qa22:7 qa_qr:1 qa_tray:9 qa_pineapple:1 qa_yellow_drink:37 qa_crouch_shirt:- qa_pants:28 qa_skirt:2 qa_face_shirt:1 qa_count_one:2 qa_testcard:1 qa_board:1
+tự tách từ câu hỏi   R@1 0.30 R@5 0.43 R@10 0.50 R@20 0.63 MRR 0.370 | 312 ms | qa01:1 qa02:1 qa03:19 qa04:29 qa05:1 qa06:- qa07:7 qa08:3 qa12:1 qa13:- qa14:25 qa15:24 qa16:13 qa17:1 qa18:1 qa19:- qa20:64 qa21:53 qa22:1 qa_qr:1 qa_tray:9 qa_pineapple:14 qa_yellow_drink:- qa_crouch_shirt:59 qa_pants:89 qa_skirt:3 qa_face_shirt:1 qa_count_one:4 qa_testcard:2 qa_board:16
+nguyên câu hỏi       R@1 0.33 R@5 0.47 R@10 0.57 R@20 0.70 MRR 0.404 | 397 ms | qa01:1 qa02:1 qa03:3 qa04:17 qa05:1 qa06:85 qa07:13 qa08:5 qa12:1 qa13:11 qa14:10 qa15:19 qa16:2 qa17:1 qa18:1 qa19:78 qa20:41 qa21:72 qa22:1 qa_qr:1 qa_tray:10 qa_pineapple:37 qa_yellow_drink:- qa_crouch_shirt:7 qa_pants:76 qa_skirt:3 qa_face_shirt:1 qa_count_one:- qa_testcard:1 qa_board:68
+(30 câu có cảnh cụ thể; 6 câu thuộc tính tĩnh không cần tìm)
+ảnh tìm được -> qa_ret.json
+=== B. Đếm người bằng YOLO trên ảnh bằng chứng (6 câu) ===
+conf 0.3  ảnh đúng     đúng 1.00  sai số TB 0.00 | máy/đúng: qa03:9/9 qa05:5/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.3  max ±3 khung đúng 0.83  sai số TB 0.17 | máy/đúng: qa03:9/9 qa05:6/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.4  ảnh đúng     đúng 1.00  sai số TB 0.00 | máy/đúng: qa03:9/9 qa05:5/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.4  max ±3 khung đúng 0.83  sai số TB 0.17 | máy/đúng: qa03:9/9 qa05:6/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.5  ảnh đúng     đúng 0.83  sai số TB 0.17 | máy/đúng: qa03:8/9 qa05:5/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.5  max ±3 khung đúng 0.67  sai số TB 0.33 | máy/đúng: qa03:8/9 qa05:6/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.6  ảnh đúng     đúng 0.83  sai số TB 0.50 | máy/đúng: qa03:6/9 qa05:5/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+conf 0.6  max ±3 khung đúng 0.83  sai số TB 0.17 | máy/đúng: qa03:8/9 qa05:5/5 qa07:6/6 qa17:1/1 qa18:4/4 qa_count_one:1/1
+=== C. VLM Qwen/Qwen2.5-VL-3B-Instruct ===
+[vlm] đã tải Qwen/Qwen2.5-VL-3B-Instruct (torch.bfloat16)
+ảnh bằng chứng (trần trên)   (36 câu) đúng 0.58  nộp được nguyên văn 0.58 | action 1.00 color 0.56 count 0.56 holding 0.57 object 1.00 text 0.75 time 0.00 where 0.50 yesno 0.00 | 15.8 s/câu
+    qa01:✓[CASTLE 2024 Dataset]
+    qa02:✗[Khi màn hình kiểm tra xuất hiệ]
+    qa03:✗[7]
+    qa04:✓[Tủ lạnh]
+    qa05:✗[4]
+    qa06:✗[WSC]
+    qa07:✗[4]
+    qa08:✓[Samsung]
+    qa09:✓[Đỏ]
+    qa10:✓[3]
+    qa11:✓[2]
+    qa12:✓[Cốc cafe]
+    qa13:✗[Chén]
+    qa14:✓[Rửa bát]
+    qa15:✗[Đen]
+    qa16:✗[Không]
+    qa17:✓[1]
+    qa18:✓[4]
+    qa19:✗[Xanh nhạt]
+    qa20:✓[Cầm tách cafe]
+    qa21:✓[Cốc nước]
+    qa22:✓[Chảo]
+    qa23:✓[Bàn ăn]
+    qa24:✗[Bàn ăn]
+    qa25:✓[Đen]
+    qa_qr:✓[QR code]
+    qa_tray:✗[Chậu nhôm]
+    qa_pineapple:✗[1]
+    qa_yellow_drink:✗[Cam]
+    qa_crouch_shirt:✓[Xanh dương]
+    qa_pants:✗[Đen]
+    qa_skirt:✓[Đen]
+    qa_face_shirt:✓[Áo màu xám]
+    qa_count_one:✓[1]
+    qa_testcard:✓[CASTLE 2024 Dataset]
+    qa_board:✗[Bánh mì]
+top-1 tìm được               (36 câu) đúng 0.44  nộp được nguyên văn 0.44 | action 0.00 color 0.67 count 0.56 holding 0.00 object 0.50 text 0.75 time 0.00 where 0.50 yesno 0.00 | 6.6 s/câu
+    qa01:✓[CASTLE 2024 Dataset]
+    qa02:✗[Khi màn hình kiểm tra xuất hiệ]
+    qa03:✗[2]
+    qa04:✗[Bếp]
+    qa05:✗[4]
+    qa06:✗[WBC]
+    qa07:✗[4]
+    qa08:✓[Samsung]
+    qa09:✓[Đỏ]
+    qa10:✓[3]
+    qa11:✓[2]
+    qa12:✗[Chăn]
+    qa13:✗[Chai nước]
+    qa14:✗[Chạy nước]
+    qa15:✓[Trắng]
+    qa16:✗[Không]
+    qa17:✓[1]
+    qa18:✓[4]
+    qa19:✓[Áo màu trắng]
+    qa20:✗[Màu xanh, màu trắng]
+    qa21:✗[Tay]
+    qa22:✗[Chén]
+    qa23:✓[Bàn ăn]
+    qa24:✗[Bàn ăn]
+    qa25:✓[Đen]
+    qa_qr:✓[QR code]
+    qa_tray:✗[Chai nước]
+    qa_pineapple:✗[1]
+    qa_yellow_drink:✗[Xanh nhạt]
+    qa_crouch_shirt:✗[Xanh nhạt]
+    qa_pants:✗[Đen]
+    qa_skirt:✓[Đen]
+    qa_face_shirt:✓[Áo màu xám]
+    qa_count_one:✓[1]
+    qa_testcard:✓[CASTLE 2024 Dataset]
+    qa_board:✗[Bánh kem]
+top-3 tìm được               (36 câu) đúng 0.33  nộp được nguyên văn 0.33 | action 0.00 color 0.44 count 0.44 holding 0.00 object 0.50 text 0.50 time 0.00 where 0.50 yesno 0.00 | 6.8 s/câu
+    qa01:✓[CASTLE 2024 Dataset]
+    qa02:✗[Màn hình kiểm tra xuất hiện ở ]
+    qa03:✗[2]
+    qa04:✗[bếp]
+    qa05:✗[4]
+    qa06:✗[KIG]
+    qa07:✗[5]
+    qa08:✗[LG]
+    qa09:✓[Đỏ]
+    qa10:✓[3]
+    qa11:✓[2]
+    qa12:✗[bát nước]
+    qa13:✗[Chai nước]
+    qa14:✗[Chạy nước]
+    qa15:✗[Đen]
+    qa16:✗[Không]
+    qa17:✓[1]
+    qa18:✗[5]
+    qa19:✗[Đen]
+    qa20:✗[Cầm tay]
+    qa21:✗[Bút]
+    qa22:✗[bát]
+    qa23:✓[Bàn ăn]
+    qa24:✗[Bàn ăn]
+    qa25:✓[Đen]
+    qa_qr:✓[QR code]
+    qa_tray:✗[Chai nước]
+    qa_pineapple:✓[2]
+    qa_yellow_drink:✗[Đen]
+    qa_crouch_shirt:✗[Xám]
+    qa_pants:✗[Đen]
+    qa_skirt:✓[Đen]
+    qa_face_shirt:✓[Xám]
+    qa_count_one:✗[3]
+    qa_testcard:✓[CASTLE 2024 Dataset]
+    qa_board:✗[bánh kem]
+từng người — ảnh bằng chứng  (7 câu) đúng 0.43  nộp được nguyên văn 0.43 | holding 0.43 | 9.8 s/câu
+    qa12:✓[cốc]
+    qa13:✗[đồng hồ]
+    qa20:✓[cốc]
+    qa21:✓[cốc]
+    qa22:✗[bát]
+    qa_tray:✗[chảo nhôm]
+    qa_board:✗[bát]
+
+##### 3. Chạy thử cả cấu hình mới trên T4 — bench/smoke_qwen_t4.py
+               total        used        free      shared  buff/cache   available
+Mem:           12975        1190         955           3       11151       11785
+Swap:              0           0           0
+[search] model 'siglip2': + 8 ô/ảnh (40000, 1152)
+[search] model 'siglip2': (5000, 1152)
+[search] model 'dfn': + 8 ô/ảnh (40000, 1024)
+[search] model 'dfn': (5000, 1024)
+[qwen] Qwen/Qwen3-VL-Embedding-2B | cách nạp: tự cài đặt (chat template + token cuối + L2) | dtype torch.float16 | cuda
+[search] model 'qwen3vl': (5000, 2048)
+[smoke] nạp chỉ mục 105 s | GPU Tesla T4
+[translate] đã tải Helsinki-NLP/opus-mt-vi-en (cuda)
+Default prompt name is set to 'query'. This prompt applies unless overridden by `prompt`, `prompt_name`, or a method-specific prompt, including an empty prompt.
+[rerank] đã tải Qwen/Qwen3-VL-Reranker-2B
+[smoke] KIS01_h6: tìm 6.6 s, xếp lại top-20 38.3 s | hạng sự kiện None -> None | VRAM cao nhất 11.8 GB
+[smoke] KIS02_h6: tìm 0.7 s, xếp lại top-20 5.3 s | hạng sự kiện 3 -> 5 | VRAM cao nhất 12.0 GB
+[smoke] KIS03_h6: tìm 0.6 s, xếp lại top-20 5.1 s | hạng sự kiện 8 -> 2 | VRAM cao nhất 12.0 GB
+[smoke] KIS04_h6: tìm 0.6 s, xếp lại top-20 5.5 s | hạng sự kiện None -> None | VRAM cao nhất 12.0 GB
+[smoke] KIS05_h6: tìm 0.6 s, xếp lại top-20 5.3 s | hạng sự kiện 1 -> 1 | VRAM cao nhất 12.0 GB
+[smoke] KIS06_h6: tìm 0.5 s, xếp lại top-20 5.3 s | hạng sự kiện 1 -> 1 | VRAM cao nhất 12.0 GB
+[gpu] nhường chỗ: bỏ Qwen/Qwen3-VL-Embedding-2B khỏi GPU, còn trống 6.2 GB
+[gpu] nhường chỗ: bỏ Qwen/Qwen3-VL-Reranker-2B khỏi GPU, còn trống 10.2 GB
+[vlm] đã tải Qwen/Qwen2.5-VL-3B-Instruct (torch.bfloat16)
+[smoke] VLM Qwen/Qwen2.5-VL-3B-Instruct: '2' trong 50.6 s | VRAM cao nhất 13.6 GB
+[gpu] nhường chỗ: bỏ Qwen/Qwen2.5-VL-3B-Instruct khỏi GPU, còn trống 10.2 GB
+[rerank] đã tải Qwen/Qwen3-VL-Reranker-2B
+[smoke] xếp lại sau khi dùng VLM: 24.0 s (gồm nạp lại nếu bị nhường VRAM)
+[smoke] KẾT QUẢ: chạy được hết
+               total        used        free      shared  buff/cache   available
+Mem:           12975        1256        6674           4        5366       11719
+Swap:              0           0           0

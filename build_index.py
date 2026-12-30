@@ -108,6 +108,9 @@ def main():
     for mcfg in cfg["models"]:
         if args.models and mcfg["key"] not in args.models:
             continue
+        if mcfg.get("pretrained") == "hf":  # Qwen3-VL-Embedding không phải model open_clip
+            print(f"[{mcfg['key']}] chỉ mục của model này dựng bằng bench/qwen_embed.py -> bỏ qua ở đây")
+            continue
         run_model(cfg, mcfg, meta, args.batch_size, args.workers, args.part_size)
     print("Xong. Chỉ mục ở:", cfg["index_dir"])
 

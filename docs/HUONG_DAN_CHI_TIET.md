@@ -1,6 +1,4 @@
-# Hướng dẫn chi tiết (bản README cũ, đầy đủ từng tính năng)
-
-> 📄 Báo cáo tiến độ, kết quả đo và hạn chế: [docs/BAO_CAO.md](BAO_CAO.md) · Báo cáo dữ liệu Batch3: `docs/eda_batch3.html`
+# Hướng dẫn chi tiết từng tính năng
 
 ```
             Colab (GPU)                                 Máy cá nhân (CPU là đủ)
@@ -101,6 +99,8 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
    số = cộng điểm · `filter` = chỉ giữ giờ đó · 0 = tắt); thanh trạng thái hiện giờ đã đọc. **👤 Số người** (vd `10`,
    `8-12`, `≥8`) lọc theo số người YOLO đếm (cần cell 4b); chú thích dưới mỗi ảnh có `· N👤`; câu có 'Có 10 người' mà
    chưa lọc → app gợi ý khoảng nên thử (máy đếm hay thiếu ở cảnh đông).
+   **🔁 Xếp lại bằng reranker** (tuỳ chọn, chỉ có khi đã bật bằng cell 3b của notebook, cần GPU): kết quả tìm hiện ngay như cũ, khoảng 5 giây
+   sau 20 sự kiện đầu tự xếp lại. Đã bấm 👍 thì app không tự xếp lại nữa, vì reranker không biết ảnh vừa chọn. Lỗi hoặc thiếu GPU thì giữ thứ tự cũ.
 4. **🕒 Duyệt theo giờ** (khi tìm bằng chữ không ra): chọn giờ → xem cả giờ theo thứ tự thời gian, mỗi ~30 frame 1 ảnh,
    mặc định bỏ ảnh không có người (cần cell 4b). Không phụ thuộc model — chắc chắn dùng được.
 
@@ -114,6 +114,10 @@ và chỉ chạy tìm kiếm của tab đó. Nhật ký nộp bài + tuỳ chọ
    - giờ → đọc từ tên ảnh; còn lại → hỏi VLM (hành động: 3 khung liên tiếp).
 2. Xem ảnh bằng chứng bên phải. Sai cảnh → bấm ảnh đúng trong lưới → **🔁 Trả lời lại với ảnh đang chọn**.
 3. Sửa đáp án nếu cần → **📤 Nộp QA**. Công cụ cũ (tìm cảnh tay, 📈, hỏi VLM tay…) ở mục **🔧 Công cụ thủ công**.
+
+**Máy chỉ gợi ý, người phải nhìn ảnh rồi mới nộp.** Trên 36 câu tự soạn, Qwen2.5-VL-3B trả lời đúng 58% khi được đưa đúng ảnh và 47% với ảnh đầu tiên máy tìm được; Qwen3.5-9B (tuỳ chọn, cell 3c) đúng 78% và 61%.
+Câu phải đếm qua cả ngày ("cả ngày uống bao nhiêu chai nước?") thì máy không trả lời được từ một ảnh: cả 6 câu QA lúc thi đều là câu đếm, nên hãy xem lần lượt các ảnh.
+Số đo: `docs/nang_cap_dot4.md` mục 3.
 
 ### Lớp bảo vệ khi nộp (cả KIS và QA)
 Chỉ máy người nộp tick 🔓. App chặn: task không RUNNING, nộp nhầm loại, task đã CORRECT, nộp trùng (sổ ghi
@@ -181,8 +185,8 @@ lưu embedding **toàn thân** và **vùng đầu** của từng người. Khôn
 ## Cải tiến sau buổi thi — đã đo, kể cả cái KHÔNG dùng
 
 Mọi quyết định bật/tắt dựa trên số đo: chọn trọng số trên **bộ chỉnh** (`bench/kis_all.jsonl`, 24 câu tự gán), rồi báo
-số của đúng cấu hình đó trên **đề thi thật** (`bench/kis_official.jsonl`, 16 câu × 6 mốc gợi ý = 96 truy vấn). Chi tiết,
-bảng số và cách tái lập: `docs/TONG_HOP_CHO_TEAM.md` mục 8 và 11.
+số của đúng cấu hình đó trên **đề thi thật** (`bench/kis_official.jsonl`, 16 câu × 6 mốc gợi ý = 96 truy vấn). Bảng số
+và cách tái lập: `docs/ket_qua_ablation.md`.
 
 > Số trong hai bảng dưới đo trên chỉ mục ảnh ở máy cá nhân (mốc cấu hình chốt 0.353, hoặc 0.350 khi MRR chỉ tính trong top-30). Chạy lại trên Colab ra 0.348 (một truy vấn gần hoà điểm) — **không cộng dồn** số của hai máy.
 
@@ -199,28 +203,29 @@ bảng số và cách tái lập: `docs/TONG_HOP_CHO_TEAM.md` mục 8 và 11.
 | Trọng số "người khớp mô tả" | đề thi 0.353 vs 0.354 (nhiễu), bộ chỉnh −0.04 | ❌ tắt (`person_weight: 0`) |
 | Kiểm chứng VLM top-10 (Qwen2.5-VL-3B) | MRR sự kiện 0.396 → 0.376, 22 s/câu | ❌ chỉ còn là nút tham khảo |
 | PRF tự động, làm mượt thời gian | tệ hơn | ❌ tắt |
-| Gộp sự kiện theo nội dung ảnh (`bench/scene_eval.py`) | không hơn ±30 frame | ❌ |
-| Mô tả ảnh (Florence-2) + BM25 (`bench/caption_pilot/`) | mô tả quá chung trong 1 căn bếp, không gọi tên đồ vật nhỏ | ❌ dừng sau thử nhỏ |
-| LLM viết lại câu truy vấn (`bench/llm_rewrite.py`, Colab cell 7g) | Qwen 1.5B (3B hết RAM Colab) đổi sai đồ vật / màu chính ở 7/16 câu đề thi (dứa → xoài, nước cam → nước lọc, thớt → dao) — định tính, chưa đo MRR | ❌ dừng |
+| Gộp sự kiện theo nội dung ảnh | không hơn ±30 frame | ❌ |
+| Mô tả ảnh (Florence-2) + BM25 | mô tả quá chung trong 1 căn bếp, không gọi tên đồ vật nhỏ | ❌ dừng sau thử nhỏ |
+| LLM viết lại câu truy vấn | Qwen 1.5B (3B hết RAM Colab) đổi sai đồ vật / màu chính ở 7/16 câu đề thi (dứa → xoài, nước cam → nước lọc, thớt → dao) — định tính, chưa đo MRR | ❌ dừng |
 
-**Đợt 2 (12/12)** — model vài tỷ tham số, luật, gắn nhãn, router; chi tiết + nguồn: `docs/nang_cap_dot2.md`.
+**Đợt 2 (12/12)** — model vài tỷ tham số, luật, gắn nhãn, router.
 
 | Thành phần | Kết quả trên đề thi thật | Trạng thái |
 |---|---|---|
 | Cửa sổ đếm người [n−1, n] thay [n−3, n+1] (theo bộ đếm tay `bench/count_gt.jsonl`) + đọc số lớn nhất trong câu | MRR 0.353 → **0.360**, R@1 0.312 → 0.323, h6 0.478 → 0.510; không lượt nào tụt | ✅ bật (`count_window: [1, 0]`) |
-| **Qwen3-VL-Reranker-2B xếp hạng lại top-10** (`bench/rerank_qwen3vl.py`) | bộ chỉnh 0.631 → 0.718, đề thi 0.350 → **0.371**, R@1 0.312 → 0.333 | ✅ qua cả 2 bộ; chưa vào app (~60 s/câu trên CPU, cần GPU) |
-| Qwen3-VL-Embedding-2B xếp hạng lại top-30 (`bench/build_qwen3vl.py cand`) | bộ chỉnh 0.631 → 0.681 nhưng đề thi 0.350 → 0.274 | ❌ |
-| MetaCLIP 2 làm model thứ 3 (`bench/build_metaclip2.py`) | bộ chỉnh chọn trọng số 0; ép ×0.5: 0.350, R@30 0.521 → 0.479 | ❌ |
+| **Qwen3-VL-Reranker-2B xếp hạng lại top-10** (`bench/rerank_qwen3vl.py`) | bộ chỉnh 0.631 → 0.718, đề thi 0.350 → **0.371**, R@1 0.312 → 0.333 | ✅ qua cả 2 bộ; có trong app dạng tuỳ chọn, cần GPU (đợt 3) |
+| Qwen3-VL-Embedding-2B xếp hạng lại top-30 | bộ chỉnh 0.631 → 0.681 nhưng đề thi 0.350 → 0.274 | ❌ |
+| MetaCLIP 2 làm model thứ 3 | bộ chỉnh chọn trọng số 0; ép ×0.5: 0.350, R@30 0.521 → 0.479 | ❌ |
 | Nhãn người SigLIP2 (giới tính, màu áo) + luật (`src/rules.py`) | bộ chỉnh +0.02, đề thi 0.341–0.350 | ❌ tắt (`rule_weights: {}`) |
-| Nhãn vật YOLOE 4.585 lớp (`bench/yoloe_tags.py`) + luật vật | bộ chỉnh −0.02, đề thi 0.358 | ❌ tắt |
+| Nhãn vật YOLOE 4.585 lớp + luật vật | bộ chỉnh −0.02, đề thi 0.358 | ❌ tắt |
 | Chuẩn hoá hubness NNN; bỏ câu "Sau đó" trước khi đưa vào CLIP | 0.307; 0.347 (R@30 +0.04) | ❌ / ➖ |
-| Router chọn trọng số theo câu — trần oracle (`bench/upgrade_v2.py --oracle`) + router luật cho ô ảnh (`bench/tile_router_eval.py`) | trần: luật 0.363, ô ảnh + luật 0.419; router luật thật: bộ chỉnh chọn lại trọng số chung | ❌ (chỉ phân tích) |
+| Router chọn trọng số theo câu — trần oracle + router luật cho ô ảnh | trần: luật 0.363, ô ảnh + luật 0.419; router luật thật: bộ chỉnh chọn lại trọng số chung | ❌ (chỉ phân tích) |
 
-Sau đợt 2 (25/12): **Qwen3-VL-Embedding-2B trên cả 5.000 ảnh** làm model thứ 3 → đề thi 0.348 → **0.386**, bộ chỉnh 0.632 → 0.670 (`bench/qwen_test_results.txt`); chưa đưa vào app.
+Sau đợt 2 (25/12): **Qwen3-VL-Embedding-2B trên cả 5.000 ảnh** làm model thứ 3 → đề thi 0.348 → **0.386**, bộ chỉnh 0.632 → 0.670 (`bench/qwen_test_results.txt`).
 
 Đo gộp 28/12 trên cùng một chỉ mục: 3 model + cửa sổ đếm mới + reranker top-10 → đề thi 0.348 → **0.414** (`bench/combined_results.txt`).
 
-Còn có thể làm: đưa Qwen embedding + reranker vào app (GPU); model lớn hơn (`docs/ke_hoach_nang_cap_model_truy_van.md`).
+**Đợt 3 (28/12)**: đo lại trên 3 bộ câu, đưa Qwen embedding + reranker top-20 vào app dạng tuỳ chọn. MRR mức sự kiện: đề thi 0.421 → **0.497**,
+135 câu mới 0.216 → **0.288**. Bảng đầy đủ, 14 hướng không có lợi (gồm cả CLIP cỡ tỷ tham số) ở `docs/nang_cap_dot3.md`; bản 8B và model hỏi đáp ở `docs/nang_cap_dot4.md`.
 
 ## Cấu trúc
 
@@ -240,7 +245,9 @@ src/timeline.py        dải thời gian kết quả theo giờ (SVG)
 src/rules.py           luật đọc từ câu (giới tính, màu áo, vật) — mặc định tắt
 bench/ablation.py      thử mọi tổ hợp trọng số trên bộ chỉnh, báo số trên đề thi thật (text_cache, không GPU)
 bench/rerank_qwen3vl.py  Qwen3-VL-Reranker xếp lại top-K
-bench/router_*.py      đo router (phát hiện + chuỗi)   bench/scene_eval.py  gộp sự kiện theo nội dung
+bench/final_table.py   bảng số cuối của đợt 3, 3 bộ câu (~1 phút, không cần GPU)
+bench/qa_text_eval.py  tab QA: tìm ảnh bằng cách viết câu nào, model nào (~10 giây, không cần GPU)
+bench/smoke_qwen_t4.py chạy thử cả cấu hình Qwen trên GPU: thời gian, VRAM, nhường chỗ cho model hỏi đáp
 tests/                 pytest (không cần model/ảnh): pip install pytest && python -m pytest
 src/objects.py         đếm người/vật trên 1 ảnh (YOLO) có khung
 src/qa.py              loại câu QA, tách mô tả cảnh, xếp ảnh đông nhất, chuẩn hoá/so khớp đáp án
@@ -254,7 +261,9 @@ src/translate.py       dịch VI->EN (bảng thuật ngữ dữ liệu + Google,
 src/timehint.py        đọc giờ ('buổi tối', '3h chiều') và số người ('8-12', '≥8') từ chữ
 bench/dres_export.py   phân tích file evaluation xuất từ DRES: bảng điểm 16 đội, nhật ký vs đáp án, điểm bị mất
 bench/replay_log.py    chạy lại các câu đã gõ lúc thi trên hệ thống mới -> ảnh đúng lên hạng mấy
-src/vlm.py             trợ lý QA (Qwen2.5-VL)
+src/vlm.py             trợ lý QA (Qwen2.5-VL, tuỳ chọn Qwen3.5-9B)
+src/qwen_vl.py         (tuỳ chọn, GPU) Qwen3-VL-Embedding + reranker xếp lại top-20
+src/gpu.py             chia VRAM: model nào cần thì model khác tạm nhường chỗ
 src/people.py          chỉ mục người: tìm, người giống, gom nhóm đếm người
 ```
 
@@ -269,6 +278,7 @@ Notebook `colab_verify.ipynb` chạy cả 3 bước trên Colab (không nộp g�
 | Từng cải tiến, cấu hình chốt (MRR 0.245 → 0.348) | `python bench/ablation.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz` | `bench/ablation_recheck.csv` |
 | Lọc theo buổi, tua frame, mô phỏng 👍 | `python bench/verify_ui.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz` | `bench/verify_ui_results.txt` |
 | Thử Qwen3-VL-Embedding-2B thay/thêm cho DFN | `python bench/qwen_embed.py --repo <thư mục clone QwenLM/Qwen3-VL-Embedding>` (dựng chỉ mục ảnh, GPU) rồi `python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model` | `bench/qwen_test_results.txt` |
+| Đo lại trên 3 bộ câu, mức sự kiện (đợt 3) | `python bench/final_table.py` | `docs/nang_cap_dot3.md` |
 
 Ghi chú: các cấu hình có ô ảnh x0.5 có một truy vấn gần hoà điểm, nên MRR cấu hình chốt dao động 0.348–0.353 giữa các máy
 (chỉ mục ô ảnh lưu float16).

@@ -14,3 +14,5 @@ sacremoses
 accelerate
 ultralytics            # phát hiện người (build_people.py)
 scipy
+# Tuỳ chọn, cần GPU (cell 3b của notebook: Qwen3-VL-Embedding + reranker):
+# sentence-transformers>=5.4

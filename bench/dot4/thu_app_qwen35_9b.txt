@@ -1,0 +1,26 @@
+Chạy trên Kaggle T4, 30/12/2026. Chỉ mục ảnh là số ngẫu nhiên nên hạng sự kiện (None) không có nghĩa.
+[vlm] đã tải Qwen/Qwen3.5-9B (torch.float16, nén 4-bit)
+[vlm] đã lưu bản nén 4-bit của Qwen/Qwen3.5-9B vào /tmp/castle8b/Qwen3.5-9B-4bit (8.9 GB)
+[18:30:11] KET nen san, ma thoat 0 250 s
+[vlm] đã tải Qwen/Qwen3.5-9B (torch.float16, nén 4-bit)
+[vlm] đã lưu bản nén 4-bit của Qwen/Qwen3.5-9B vào /tmp/castle8b/Qwen3.5-9B-4bit (8.9 GB)
+[vlm] đã tải /tmp/castle8b/Qwen3.5-9B-4bit (torch.float16)
+[smoke] nạp chỉ mục 136 s | GPU Tesla T4
+[smoke] KIS01_h6: tìm 9.4 s, xếp lại top-20 45.9 s | hạng sự kiện None -> None | VRAM cao nhất 11.9 GB
+[smoke] KIS02_h6: tìm 0.5 s, xếp lại top-20 5.8 s | hạng sự kiện None -> None | VRAM cao nhất 12.0 GB
+[smoke] KIS03_h6: tìm 0.6 s, xếp lại top-20 5.8 s | hạng sự kiện None -> None | VRAM cao nhất 12.0 GB
+[gpu] nhường chỗ: bỏ Qwen/Qwen3-VL-Embedding-2B khỏi GPU, còn trống 6.2 GB
+[gpu] nhường chỗ: bỏ Qwen/Qwen3-VL-Reranker-2B khỏi GPU, còn trống 10.2 GB
+[vlm] đã tải /tmp/castle8b/Qwen3.5-9B-4bit (torch.float16)
+[smoke] VLM /tmp/castle8b/Qwen3.5-9B-4bit: '2' trong 48.2 s | VRAM cao nhất 12.8 GB
+[smoke] VLM, 3 ảnh trong 1.8 s: '3' | VRAM cao nhất 12.8 GB
+[gpu] nhường chỗ: bỏ /tmp/castle8b/Qwen3.5-9B-4bit khỏi GPU, còn trống 10.1 GB
+[smoke] xếp lại sau khi dùng VLM: 12.1 s (gồm nạp lại nếu bị nhường VRAM)
+[gpu] nhường chỗ: bỏ Qwen/Qwen3-VL-Reranker-2B khỏi GPU, còn trống 10.1 GB
+[vlm] đã tải /tmp/castle8b/Qwen3.5-9B-4bit (torch.float16)
+[smoke] quay lại VLM: 32.9 s (gồm nạp lại nếu bị nhường VRAM)
+[smoke] KẾT QUẢ: chạy được hết
+[18:35:25] KET q9nen ma thoat 0 | RAM rieng cao nhat 6.2 GB
+[18:36:58] KET nap 9b_nen_san ma thoat 0 | nap lai tu dia 21.0 s | VRAM 9.3
+[vlm] đã tải Qwen/Qwen3.5-9B (torch.float16, nén 4-bit)
+[18:39:49] KET nap 9b_goc ma thoat 0 | nap lai tu dia 90.3 s | VRAM 9.22

@@ -1,0 +1,430 @@
+{
+ "cau": {
+  "qa01": {
+   "scene_en": "a TV test card screen with color bars and a circle in the middle",
+   "scene": "màn hình kiểm tra test card có các vạch màu",
+   "tach": "Dòng chữ ở giữa màn hình kiểm tra (test card)",
+   "cau": "Dòng chữ ở giữa màn hình kiểm tra (test card) là gì?",
+   "moi": "Dòng chữ ở giữa màn hình kiểm tra (test card)"
+  },
+  "qa02": {
+   "scene_en": "a TV test card screen with color bars and a circle in the middle",
+   "scene": "màn hình kiểm tra test card có các vạch màu",
+   "tach": "Màn hình kiểm tra (test card)",
+   "cau": "Màn hình kiểm tra (test card) xuất hiện trong video giờ nào?",
+   "moi": "Màn hình kiểm tra (test card)"
+  },
+  "qa03": {
+   "scene_en": "crowded kitchen in the evening, a man in a blue sweater washing a pan at the sink, a blonde woman at the kitchen island",
+   "scene": "buổi tối bếp rất đông người, người đàn ông áo len xanh rửa chảo ở bồn rửa, người phụ nữ tóc vàng đứng ở đảo bếp",
+   "tach": "Buổi tối người đàn ông áo len xanh đang rửa chảo ở bồn rửa và người phụ nữ tóc vàng đứng ở đảo bếp",
+   "cau": "Buổi tối, khi người đàn ông áo len xanh đang rửa chảo ở bồn rửa và người phụ nữ tóc vàng đứng ở đảo bếp, có bao nhiêu người trong bếp?",
+   "moi": "Buổi tối người đàn ông áo len xanh đang rửa chảo ở bồn rửa và người phụ nữ tóc vàng đứng ở đảo bếp"
+  },
+  "qa04": {
+   "scene_en": "a man in a checked shirt and black shorts opening the fridge",
+   "scene": "người đàn ông áo sơ mi caro quần short đen đang mở tủ lạnh",
+   "tach": "Người đàn ông mặc áo sơ mi caro và quần short đen",
+   "cau": "Người đàn ông mặc áo sơ mi caro và quần short đen đang mở cái gì?",
+   "moi": "Người đàn ông mặc áo sơ mi caro và quần short đen đang mở"
+  },
+  "qa05": {
+   "scene_en": "a man in a checked shirt and black shorts opening the fridge",
+   "scene": "người đàn ông áo sơ mi caro quần short đen đang mở tủ lạnh",
+   "tach": "người đàn ông áo sơ mi caro quần short đen mở tủ lạnh",
+   "cau": "Khi người đàn ông áo sơ mi caro quần short đen mở tủ lạnh, có bao nhiêu người trong bếp?",
+   "moi": "người đàn ông áo sơ mi caro quần short đen mở tủ lạnh"
+  },
+  "qa06": {
+   "scene_en": "a man wearing a black apron at the stove while three men talk in the middle of the kitchen",
+   "scene": "người đàn ông đeo tạp dề đen đứng ở bếp nấu, ba người đứng nói chuyện ở giữa bếp",
+   "tach": "Trên tạp dề đen của người đàn ông đứng ở bếp nấu",
+   "cau": "Trên tạp dề đen của người đàn ông đứng ở bếp nấu có chữ gì?",
+   "moi": "Trên tạp dề đen của người đàn ông đứng ở bếp nấu"
+  },
+  "qa07": {
+   "scene_en": "a man wearing a black apron at the stove while three men talk in the middle of the kitchen",
+   "scene": "người đàn ông đeo tạp dề đen đứng ở bếp nấu, ba người đứng nói chuyện ở giữa bếp",
+   "tach": "người đàn ông đeo tạp dề W3C đứng ở bếp nấu và ba người đứng nói chuyện giữa bếp",
+   "cau": "Khi người đàn ông đeo tạp dề W3C đứng ở bếp nấu và ba người đứng nói chuyện giữa bếp, có bao nhiêu người trong khung hình?",
+   "moi": "người đàn ông đeo tạp dề W3C đứng ở bếp nấu và ba người đứng nói chuyện giữa bếp"
+  },
+  "qa08": {
+   "scene_en": "an open black fridge door with notes and papers stuck on it",
+   "scene": "cửa tủ lạnh màu đen mở ra có dán giấy ghi chú",
+   "tach": "Tủ lạnh trong bếp",
+   "cau": "Tủ lạnh trong bếp là của hãng nào?",
+   "moi": "Tủ lạnh trong bếp"
+  },
+  "qa09": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "Gạch ốp tường phía sau bếp nấu",
+   "cau": "Gạch ốp tường phía sau bếp nấu có màu gì?",
+   "moi": "Gạch ốp tường phía sau bếp nấu"
+  },
+  "qa10": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "chiếc đèn thả treo phía trên đảo bếp",
+   "cau": "Có bao nhiêu chiếc đèn thả treo phía trên đảo bếp?",
+   "moi": "chiếc đèn thả treo phía trên đảo bếp"
+  },
+  "qa11": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "quả dứa trên đảo bếp",
+   "cau": "Có mấy quả dứa trên đảo bếp?",
+   "moi": "quả dứa trên đảo bếp"
+  },
+  "qa12": {
+   "scene_en": "a man in a cream sweater with brown and black stripes holding a mug",
+   "scene": "người đàn ông mặc áo len kem có sọc nâu đen cầm cốc",
+   "tach": "Người đàn ông mặc áo len màu kem có sọc nâu đen",
+   "cau": "Người đàn ông mặc áo len màu kem có sọc nâu đen đang cầm gì trên tay?",
+   "moi": "Người đàn ông mặc áo len màu kem có sọc nâu đen đang cầm trên tay"
+  },
+  "qa13": {
+   "scene_en": "a man in a grey shirt holding a stack of plates near the stove, a man in a white shirt with a belt bag",
+   "scene": "người đàn ông áo sơ mi xám cầm chồng đĩa gần bếp nấu, người áo sơ mi trắng đeo túi bao tử",
+   "tach": "Người đàn ông áo sơ mi xám đứng gần bếp nấu",
+   "cau": "Người đàn ông áo sơ mi xám đứng gần bếp nấu đang cầm gì?",
+   "moi": "Người đàn ông áo sơ mi xám đứng gần bếp nấu đang cầm"
+  },
+  "qa14": {
+   "scene_en": "a woman with long black hair in a white long-sleeve top at the sink in the evening",
+   "scene": "người phụ nữ tóc đen dài áo trắng tay dài đứng ở bồn rửa buổi tối",
+   "tach": "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài",
+   "cau": "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài đang làm gì ở bồn rửa?",
+   "moi": "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài ở bồn rửa"
+  },
+  "qa15": {
+   "scene_en": "a woman with long black hair in a white long-sleeve top at the sink in the evening",
+   "scene": "người phụ nữ tóc đen dài áo trắng tay dài đứng ở bồn rửa buổi tối",
+   "tach": "Người phụ nữ tóc đen dài mặc áo trắng đứng ở bồn rửa buổi tối đi giày",
+   "cau": "Người phụ nữ tóc đen dài mặc áo trắng đứng ở bồn rửa buổi tối đi giày màu gì?",
+   "moi": "Người phụ nữ tóc đen dài mặc áo trắng đứng ở bồn rửa buổi tối đi giày"
+  },
+  "qa16": {
+   "scene_en": "three men standing and talking in the middle of the kitchen, one in a checked shirt",
+   "scene": "ba người đàn ông đứng nói chuyện giữa bếp, một người áo sơ mi caro",
+   "tach": "ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro",
+   "cau": "Trong cảnh ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro có đeo kính không?",
+   "moi": "ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro đeo kính"
+  },
+  "qa17": {
+   "scene_en": "empty kitchen in the morning, one man in a red checked shirt standing at the island",
+   "scene": "buổi sáng bếp vắng, một người đàn ông áo sơ mi caro đỏ đứng bên đảo bếp",
+   "tach": "Buổi sáng người đàn ông áo sơ mi caro đỏ đứng một mình bên đảo bếp",
+   "cau": "Buổi sáng, khi người đàn ông áo sơ mi caro đỏ đứng một mình bên đảo bếp, có bao nhiêu người trong bếp?",
+   "moi": "Buổi sáng người đàn ông áo sơ mi caro đỏ đứng một mình bên đảo bếp"
+  },
+  "qa18": {
+   "scene_en": "a man in a dark hoodie gesturing with both hands while three men stand around the kitchen island",
+   "scene": "người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện, ba người đứng quanh đảo bếp",
+   "tach": "một người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện với ba người đứng quanh đảo bếp",
+   "cau": "Khi một người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện với ba người đứng quanh đảo bếp, có bao nhiêu người trong bếp?",
+   "moi": "một người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện với ba người đứng quanh đảo bếp"
+  },
+  "qa19": {
+   "scene_en": "crowded kitchen in the evening, a blonde woman standing at the kitchen island",
+   "scene": "buổi tối bếp rất đông người, người phụ nữ tóc vàng đứng ở đảo bếp",
+   "tach": "Người phụ nữ tóc vàng đứng ở đảo bếp buổi tối mặc áo",
+   "cau": "Người phụ nữ tóc vàng đứng ở đảo bếp buổi tối mặc áo màu gì?",
+   "moi": "Người phụ nữ tóc vàng đứng ở đảo bếp buổi tối mặc áo"
+  },
+  "qa20": {
+   "scene_en": "morning, several men standing near the window drinking, a man in a blue shirt and a man in a white shirt holding mugs",
+   "scene": "buổi sáng nhiều người đứng uống nước gần cửa sổ, người áo sơ mi xanh và người áo sơ mi trắng cầm cốc",
+   "tach": "những người đàn ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng)",
+   "cau": "Mấy ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng) đang cầm cái gì?",
+   "moi": "những người đàn ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng) đang cầm"
+  },
+  "qa21": {
+   "scene_en": "a man in a checked shirt standing by the sofa, a man in a dark navy jacket at the kitchen island, a man in a cream striped sweater seen from behind",
+   "scene": "người đàn ông áo sơ mi caro đứng cạnh sofa, người áo khoác xanh đậm đứng ở đảo bếp, người áo len kem sọc đứng quay lưng",
+   "tach": "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp",
+   "cau": "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp đang cầm gì?",
+   "moi": "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp đang cầm"
+  },
+  "qa22": {
+   "scene_en": "evening, a man in a blue polo shirt at the sink holding a frying pan, a man in a blue sweater next to him",
+   "scene": "buổi tối người đàn ông áo polo xanh đứng ở bồn rửa cầm chảo, người áo len xanh đứng cạnh",
+   "tach": "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa",
+   "cau": "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa đang cầm gì?",
+   "moi": "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa đang cầm"
+  },
+  "qa23": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "Hai quả dứa",
+   "cau": "Hai quả dứa được đặt ở đâu?",
+   "moi": "Hai quả dứa"
+  },
+  "qa24": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "Chiếc khăn màu cam",
+   "cau": "Chiếc khăn màu cam được vắt ở đâu?",
+   "moi": "Chiếc khăn màu cam"
+  },
+  "qa25": {
+   "scene_en": "",
+   "scene": "",
+   "tach": "Hai thùng rác cạnh đảo bếp",
+   "cau": "Hai thùng rác cạnh đảo bếp màu gì?",
+   "moi": "Hai thùng rác cạnh đảo bếp"
+  },
+  "qa_qr": {
+   "scene_en": "a person holding up a laptop screen in front of the camera",
+   "scene": "người giơ màn hình laptop trước camera",
+   "tach": "Màn hình laptop được giơ trước camera đang hiển thị gì",
+   "cau": "Màn hình laptop được giơ trước camera đang hiển thị gì?",
+   "moi": "Màn hình laptop được giơ trước camera"
+  },
+  "qa_tray": {
+   "scene_en": "a man wearing a head-mounted camera bending close to the camera",
+   "scene": "người đàn ông đeo camera trên đầu cúi sát camera",
+   "tach": "Người đàn ông đeo camera trên đầu, cúi sát camera",
+   "cau": "Người đàn ông đeo camera trên đầu, cúi sát camera, đang cầm vật gì?",
+   "moi": "Người đàn ông đeo camera trên đầu, cúi sát camera, đang cầm"
+  },
+  "qa_pineapple": {
+   "scene_en": "a small christmas tree and pineapples on the kitchen island",
+   "scene": "cây thông Noel nhỏ và quả dứa trên bàn đảo bếp",
+   "tach": "quả dứa trên bàn đảo",
+   "cau": "Có bao nhiêu quả dứa trên bàn đảo?",
+   "moi": "quả dứa trên bàn đảo"
+  },
+  "qa_yellow_drink": {
+   "scene_en": "a man in a striped sweater holding a cup while another man crouches on the floor",
+   "scene": "người đàn ông áo len sọc cầm cốc, một người ngồi xổm dưới sàn",
+   "tach": "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng",
+   "cau": "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng màu gì?",
+   "moi": "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng"
+  },
+  "qa_crouch_shirt": {
+   "scene_en": "a man crouching on the kitchen floor",
+   "scene": "người đàn ông ngồi xổm dưới sàn bếp",
+   "tach": "Người đàn ông đang ngồi xổm dưới sàn mặc áo",
+   "cau": "Người đàn ông đang ngồi xổm dưới sàn mặc áo màu gì?",
+   "moi": "Người đàn ông đang ngồi xổm dưới sàn mặc áo"
+  },
+  "qa_pants": {
+   "scene_en": "a long-haired woman in a black and white patterned top walking left of the kitchen island",
+   "scene": "người phụ nữ tóc dài áo hoạ tiết đen trắng đi bên trái bàn đảo",
+   "tach": "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần",
+   "cau": "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần màu gì?",
+   "moi": "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần"
+  },
+  "qa_skirt": {
+   "scene_en": "a woman holding a glass bowl walking past in front of the camera",
+   "scene": "người phụ nữ cầm bát thuỷ tinh đi ngang phía trước camera",
+   "tach": "Người phụ nữ đang đi ngang phía trước camera mặc váy",
+   "cau": "Người phụ nữ đang đi ngang phía trước camera mặc váy màu gì?",
+   "moi": "Người phụ nữ đang đi ngang phía trước camera mặc váy"
+  },
+  "qa_face_shirt": {
+   "scene_en": "close-up of a man's face looking straight into the camera",
+   "scene": "cận cảnh mặt người đàn ông nhìn thẳng vào camera",
+   "tach": "Người đàn ông đang nhìn thẳng vào camera mặc áo",
+   "cau": "Người đàn ông đang nhìn thẳng vào camera mặc áo màu gì?",
+   "moi": "Người đàn ông đang nhìn thẳng vào camera mặc áo"
+  },
+  "qa_count_one": {
+   "scene_en": "a man in a blue sweater and jeans standing alone in the kitchen",
+   "scene": "người đàn ông áo len xanh quần jean đứng một mình trong bếp",
+   "tach": "người đàn ông áo len xanh mặc quần jean đứng trong bếp",
+   "cau": "Khi người đàn ông áo len xanh mặc quần jean đứng trong bếp, có bao nhiêu người trong bếp?",
+   "moi": "người đàn ông áo len xanh mặc quần jean đứng trong bếp"
+  },
+  "qa_testcard": {
+   "scene_en": "a TV test card screen with color bars and a circle in the middle",
+   "scene": "màn hình kiểm tra test card có các vạch màu",
+   "tach": "Dòng chữ ở giữa màn hình kiểm tra",
+   "cau": "Dòng chữ ở giữa màn hình kiểm tra là gì?",
+   "moi": "Dòng chữ ở giữa màn hình kiểm tra"
+  },
+  "qa_board": {
+   "scene_en": "a man walking close to the camera holding an orange cutting board",
+   "scene": "người đàn ông đi sát camera cầm tấm thớt màu cam",
+   "tach": "Người đàn ông đi sát camera",
+   "cau": "Người đàn ông đi sát camera đang cầm vật gì màu cam?",
+   "moi": "Người đàn ông đi sát camera đang cầm vật màu cam"
+  },
+  "QA01": {
+   "scene_en": "",
+   "scene": "người đang rửa chén ở bồn rửa",
+   "tach": "người đã rửa chén chính trong ngày",
+   "cau": "Có bao nhiêu người đã rửa chén chính trong ngày?",
+   "moi": "người đã rửa chén chính"
+  },
+  "QA02": {
+   "scene_en": "",
+   "scene": "quả dứa trên bàn",
+   "tach": "quả dứa trên bàn",
+   "cau": "Có bao nhiêu quả dứa trên bàn?",
+   "moi": "quả dứa trên bàn"
+  },
+  "QA03": {
+   "scene_en": "",
+   "scene": "chai nước lớn trên bàn",
+   "tach": "Cả ngày hôm đó uống",
+   "cau": "Cả ngày hôm đó uống bao nhiêu chai nước lớn?",
+   "moi": "uống chai nước lớn"
+  },
+  "QA04": {
+   "scene_en": "",
+   "scene": "cắt quả dứa thành từng miếng",
+   "tach": "Quả dứa được cắt làm",
+   "cau": "Quả dứa được cắt làm mấy miếng?",
+   "moi": "Quả dứa được cắt làm miếng"
+  },
+  "QA05": {
+   "scene_en": "",
+   "scene": "người đàn ông mặc áo thun xanh đang cắt chanh",
+   "tach": "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh, hỏi ông ấy cắt",
+   "cau": "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh, hỏi ông ấy cắt bao nhiêu quả?",
+   "moi": "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh"
+  },
+  "QA06": {
+   "scene_en": "",
+   "scene": "lát bánh mì nướng cạnh máy nướng bánh mì",
+   "tach": "Tổng cộng",
+   "cau": "Tổng cộng bao nhiêu lát bánh mì được nướng cho bữa sáng?",
+   "moi": "lát bánh mì được nướng cho bữa sáng"
+  }
+ },
+ "dich": {
+  "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh": "A man in a blue t-shirt is cutting the lemmons. lemon",
+  "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh, hỏi ông ấy cắt": "A man in a blue t-shirt is cutting the lemmons, asking him to cut them. lemon",
+  "1 người đàn ông mặc áo thun xanh đang cắt những quả chanh, hỏi ông ấy cắt bao nhiêu quả?": "A man in a blue t-shirt cutting the lemmons, asking how many he cuts? lemon",
+  "Buổi sáng người đàn ông áo sơ mi caro đỏ đứng một mình bên đảo bếp": "In the morning the red checkered shirt man stood alone beside kitchen island",
+  "Buổi sáng, khi người đàn ông áo sơ mi caro đỏ đứng một mình bên đảo bếp, có bao nhiêu người trong bếp?": "In the morning, when the red checkered shirt man stood alone by kitchen island, how many people were in the kitchen?",
+  "Buổi tối người đàn ông áo len xanh đang rửa chảo ở bồn rửa và người phụ nữ tóc vàng đứng ở đảo bếp": "The man in blue sweaters is washing the pan in the sink at night and the blonde woman standing in kitchen island frying pan",
+  "Buổi tối, khi người đàn ông áo len xanh đang rửa chảo ở bồn rửa và người phụ nữ tóc vàng đứng ở đảo bếp, có bao nhiêu người trong bếp?": "In the evening, when the man in the blue sweater was washing the frying pan in the sink and the blonde woman was standing in kitchen island, how many people were in the kitchen?",
+  "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài": "In the evening, the long dark-haired woman wore a long white shirt",
+  "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài đang làm gì ở bồn rửa?": "In the evening, what's the long black woman wearing a long white shirt doing in the sink?",
+  "Buổi tối, người phụ nữ tóc đen dài mặc áo trắng tay dài ở bồn rửa": "In the evening, the long dark-haired woman wore a long white shirt in the sink.",
+  "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa": "In the evening, the man in the blue polo stood in the sink.",
+  "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa đang cầm": "In the evening, the man in the blue polo was standing in the sink holding",
+  "Buổi tối, người đàn ông mặc áo polo xanh đứng ở bồn rửa đang cầm gì?": "In the evening, what was the man in the blue polo standing in the sink holding?",
+  "Chiếc khăn màu cam": "Orange towel",
+  "Chiếc khăn màu cam được vắt ở đâu?": "Where's the orange towel squeezed?",
+  "Có bao nhiêu chiếc đèn thả treo phía trên đảo bếp?": "How many lights hang above kitchen island?",
+  "Có bao nhiêu người đã rửa chén chính trong ngày?": "How many people washed the main dishes during the day?",
+  "Có bao nhiêu quả dứa trên bàn đảo?": "How many batteryes on kitchen island? pineapple",
+  "Có bao nhiêu quả dứa trên bàn?": "How many batteries are on the table? pineapple",
+  "Có mấy quả dứa trên đảo bếp?": "How many batteries on kitchen island? pineapple",
+  "Cả ngày hôm đó uống": "I've been drinking all day.",
+  "Cả ngày hôm đó uống bao nhiêu chai nước lớn?": "How much water did you drink all day? bottle",
+  "Dòng chữ ở giữa màn hình kiểm tra": "Text in the middle of the screen check",
+  "Dòng chữ ở giữa màn hình kiểm tra (test card)": "Text in the middle of the test screen (test card)",
+  "Dòng chữ ở giữa màn hình kiểm tra (test card) là gì?": "What is the text in the middle of the test screen?",
+  "Dòng chữ ở giữa màn hình kiểm tra là gì?": "What's the text in the middle of the screen?",
+  "Gạch ốp tường phía sau bếp nấu": "The wall bricks behind the cooking stove",
+  "Gạch ốp tường phía sau bếp nấu có màu gì?": "What's the color of the wall behind the kitchen?",
+  "Hai quả dứa": "Two pinefoxes pineapple",
+  "Hai quả dứa được đặt ở đâu?": "Where are the two batteries? pineapple",
+  "Hai thùng rác cạnh đảo bếp": "Two trash cans next to kitchen island",
+  "Hai thùng rác cạnh đảo bếp màu gì?": "What's the color of two trash cans next to kitchen island?",
+  "Khi một người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện với ba người đứng quanh đảo bếp, có bao nhiêu người trong bếp?": "When a man in a dark blue jacket raised his hands and spoke to three people around kitchen island, how many people were there in the kitchen?",
+  "Khi người đàn ông áo len xanh mặc quần jean đứng trong bếp, có bao nhiêu người trong bếp?": "When the man in the blue sweater was wearing jeans standing in the kitchen, how many people were in the kitchen?",
+  "Khi người đàn ông áo sơ mi caro quần short đen mở tủ lạnh, có bao nhiêu người trong bếp?": "When the man in the black shorts opens the fridge, how many people are in the kitchen? checkered",
+  "Khi người đàn ông đeo tạp dề W3C đứng ở bếp nấu và ba người đứng nói chuyện giữa bếp, có bao nhiêu người trong khung hình?": "When the man in W3C was standing in the kitchen, and three people were talking in the middle of the kitchen, how many people were in the frame?",
+  "Màn hình kiểm tra (test card)": "Test screen (test card)",
+  "Màn hình kiểm tra (test card) xuất hiện trong video giờ nào?": "What time video is shown on the test screen?",
+  "Màn hình laptop được giơ trước camera": "The laptop screen is up in front of the camera",
+  "Màn hình laptop được giơ trước camera đang hiển thị gì": "The laptop screen is up before what the camera is showing.",
+  "Màn hình laptop được giơ trước camera đang hiển thị gì?": "What's the laptop screen that's up in front of the camera showing?",
+  "Mấy ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng) đang cầm cái gì?": "What are you guys standing by the window with?",
+  "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần": "The woman's long hair goes to the left kitchen island wearing pants",
+  "Người phụ nữ tóc dài đi bên trái bàn đảo mặc quần màu gì?": "What color was the woman's long hair on the left kitchen island wearing?",
+  "Người phụ nữ tóc vàng đứng ở đảo bếp buổi tối mặc áo": "The blonde woman standing in kitchen island at night wearing her shirt.",
+  "Người phụ nữ tóc vàng đứng ở đảo bếp buổi tối mặc áo màu gì?": "What color was the blonde woman in kitchen'sland at night wearing? kitchen island",
+  "Người phụ nữ tóc đen dài mặc áo trắng đứng ở bồn rửa buổi tối đi giày": "The woman with long black hair in white stood in the sink at night wearing shoes.",
+  "Người phụ nữ tóc đen dài mặc áo trắng đứng ở bồn rửa buổi tối đi giày màu gì?": "What color was the black-haired woman in the white dress who was standing in the sink at night wearing shoes?",
+  "Người phụ nữ đang đi ngang phía trước camera mặc váy": "The woman walking by in front of the camera wearing a dress.",
+  "Người phụ nữ đang đi ngang phía trước camera mặc váy màu gì?": "What color is the woman walking in front of the camera?",
+  "Người đàn ông mặc áo len màu kem có sọc nâu đen": "The man in the ice cream sweater with black brown stripes.",
+  "Người đàn ông mặc áo len màu kem có sọc nâu đen đang cầm gì trên tay?": "What's the man in the ice cream sweater with the black brown stripe holding in his hand?",
+  "Người đàn ông mặc áo len màu kem có sọc nâu đen đang cầm trên tay": "The man in the sweater with the black brown stripe in his hand.",
+  "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng": "The man in the striped sweater holding the liquid cup",
+  "Người đàn ông mặc áo len sọc đang cầm cốc đựng chất lỏng màu gì?": "What color of liquid is the man in a striped sweater holding a cup?",
+  "Người đàn ông mặc áo sơ mi caro và quần short đen": "The man in the checkered shirt and the black shorts",
+  "Người đàn ông mặc áo sơ mi caro và quần short đen đang mở": "The man in the checkered shirt and the black shorts are opening.",
+  "Người đàn ông mặc áo sơ mi caro và quần short đen đang mở cái gì?": "What's the man in the checkered shirt and the black shorts opening?",
+  "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp": "The man in the short jacket stood next to the sofa and the man in the dark blue jacket in kitchen island checkered",
+  "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp đang cầm": "The man in the checkered shirt by the sofa and the man in the dark blue jacket in kitchen island is holding",
+  "Người đàn ông áo sơ mi caro đứng cạnh sofa và người mặc áo khoác xanh đậm ở đảo bếp đang cầm gì?": "What's the man with the veiled shirt next to the sofa and the man in the dark blue jacket in kitchen island holding? checkered",
+  "Người đàn ông áo sơ mi xám đứng gần bếp nấu": "The gray shirt man standing by the kitchen",
+  "Người đàn ông áo sơ mi xám đứng gần bếp nấu đang cầm": "The gray shirt man standing by the cook's kitchen holding",
+  "Người đàn ông áo sơ mi xám đứng gần bếp nấu đang cầm gì?": "What's the gray shirt man standing near the cook's kitchen holding?",
+  "Người đàn ông đang ngồi xổm dưới sàn mặc áo": "The man was squatting on the floor in his shirt.",
+  "Người đàn ông đang ngồi xổm dưới sàn mặc áo màu gì?": "What color is the man squatting on the floor in?",
+  "Người đàn ông đang nhìn thẳng vào camera mặc áo": "The man was looking straight at the camera in his shirt.",
+  "Người đàn ông đang nhìn thẳng vào camera mặc áo màu gì?": "What color is the man looking straight at the camera?",
+  "Người đàn ông đeo camera trên đầu, cúi sát camera": "The man wearing a head camera, crouched close to the camera",
+  "Người đàn ông đeo camera trên đầu, cúi sát camera, đang cầm": "The man wearing a head camera, lying close to the camera, holding",
+  "Người đàn ông đeo camera trên đầu, cúi sát camera, đang cầm vật gì?": "The man wearing a head camera, crouching to the camera, what is he holding?",
+  "Người đàn ông đi sát camera": "The man who was close to the camera.",
+  "Người đàn ông đi sát camera đang cầm vật gì màu cam?": "What orange was the guy with the camera holding?",
+  "Người đàn ông đi sát camera đang cầm vật màu cam": "The guy who's close to the camera is holding the orange thing.",
+  "Quả dứa được cắt làm": "The batteryescenium is cut into it. pineapple",
+  "Quả dứa được cắt làm miếng": "The battery is cut into pieces. pineapple",
+  "Quả dứa được cắt làm mấy miếng?": "How many pieces are the batteries cut? pineapple",
+  "Trong cảnh ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro có đeo kính không?": "In the scene of three men talking in the middle of the kitchen, did the man in a paired shirt wear glasses? checkered",
+  "Trên tạp dề đen của người đàn ông đứng ở bếp nấu": "On the black apron of the man standing in the kitchen",
+  "Trên tạp dề đen của người đàn ông đứng ở bếp nấu có chữ gì?": "What is the word on the black apron of the man standing in the kitchen?",
+  "Tổng cộng": "Total",
+  "Tổng cộng bao nhiêu lát bánh mì được nướng cho bữa sáng?": "What's the total amount of blicce of toss cooked for breakfast? slice of toast",
+  "Tủ lạnh trong bếp": "The fridge's in the kitchen.",
+  "Tủ lạnh trong bếp là của hãng nào?": "Who owns the fridge in the kitchen?",
+  "ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro": "Three men talking in the middle of the kitchen (one shirt man shorted), the one wearing the checkersed shirt. checkered",
+  "ba người đàn ông đứng nói chuyện giữa bếp (một người áo sơ mi caro), người mặc áo caro đeo kính": "The three men were talking in the middle of the kitchen, the man in the shirt with the glasses on. checkered",
+  "ba người đàn ông đứng nói chuyện giữa bếp, một người áo sơ mi caro": "Three men standing talking in the middle of the kitchen, one shirt with checkersed. checkered",
+  "buổi sáng bếp vắng, một người đàn ông áo sơ mi caro đỏ đứng bên đảo bếp": "In the morning the kitchen was deserted, a man in red checkered shirt standing beside kitchen island",
+  "buổi sáng nhiều người đứng uống nước gần cửa sổ, người áo sơ mi xanh và người áo sơ mi trắng cầm cốc": "In the morning, many stand drinking water by the window, the blue shirt and the white shirt man holding the cup",
+  "buổi tối bếp rất đông người, người phụ nữ tóc vàng đứng ở đảo bếp": "The kitchen was crowded, the blonde woman standing in kitchen island.",
+  "buổi tối bếp rất đông người, người đàn ông áo len xanh rửa chảo ở bồn rửa, người phụ nữ tóc vàng đứng ở đảo bếp": "In the evening the kitchen was crowded, the man in the blue sweater washing the fying pan in the sink, the blonde woman standing in kitchen island frying pan",
+  "buổi tối người đàn ông áo polo xanh đứng ở bồn rửa cầm chảo, người áo len xanh đứng cạnh": "In the evening the man in the blue polo stood in the sink holding the fying pan, the blue sweater standing beside frying pan",
+  "chai nước lớn trên bàn": "Big water bttle on the table bottle",
+  "chiếc đèn thả treo phía trên đảo bếp": "The light hangs above kitchen island.",
+  "cây thông Noel nhỏ và quả dứa trên bàn đảo bếp": "Little Christmas tree and pinegra on kitchen island kitchen pineapple",
+  "cận cảnh mặt người đàn ông nhìn thẳng vào camera": "A close-up of the man looking straight into the camera.",
+  "cắt quả dứa thành từng miếng": "Cut the pinecutor into pieces pineapple",
+  "cửa tủ lạnh màu đen mở ra có dán giấy ghi chú": "Black refrigerator door opened with notes",
+  "lát bánh mì nướng cạnh máy nướng bánh mì": "slicing of toast next to carster slice of toast toaster",
+  "lát bánh mì được nướng cho bữa sáng": "Slicing of toss is baked for breakfast slice of toast",
+  "màn hình kiểm tra test card có các vạch màu": "check screens for card tests with colour lines",
+  "một người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện với ba người đứng quanh đảo bếp": "A man in a dark blue jacket raised his hands and spoke to three people standing around kitchen island",
+  "người giơ màn hình laptop trước camera": "The person holding the laptop screen in front of the camera",
+  "người phụ nữ cầm bát thuỷ tinh đi ngang phía trước camera": "The woman with the glass bowl walked by in front of the camera.",
+  "người phụ nữ tóc dài áo hoạ tiết đen trắng đi bên trái bàn đảo": "woman's long hair coat black and white goes to the left kitchen island",
+  "người phụ nữ tóc đen dài áo trắng tay dài đứng ở bồn rửa buổi tối": "The black-haired woman in white with long hands standing in the evening sink.",
+  "người đang rửa chén ở bồn rửa": "The man who was washing the dishes at the sink.",
+  "người đàn ông mặc áo len kem có sọc nâu đen cầm cốc": "The man in the sweater with the black brown stripe on his cup.",
+  "người đàn ông mặc áo thun xanh đang cắt chanh": "The man in the blue t-shirt is cutting Leon. lemon",
+  "người đàn ông ngồi xổm dưới sàn bếp": "The man squatted on the kitchen floor.",
+  "người đàn ông áo khoác xanh đậm giơ hai tay nói chuyện, ba người đứng quanh đảo bếp": "The man in the dark blue jacket raised his hands to talk, three men standing around kitchen island",
+  "người đàn ông áo len sọc cầm cốc, một người ngồi xổm dưới sàn": "Man in striped sweaters holding cups, one squatting on the floor.",
+  "người đàn ông áo len xanh mặc quần jean đứng trong bếp": "The man in blue sweater in jeans standing in the kitchen",
+  "người đàn ông áo len xanh quần jean đứng một mình trong bếp": "man in blue sweater, jeans standing alone in the kitchen",
+  "người đàn ông áo sơ mi caro quần short đen mở tủ lạnh": "black shorts open the fridge checkered",
+  "người đàn ông áo sơ mi caro quần short đen đang mở tủ lạnh": "The man in the black shorts is opening the fridge. checkered",
+  "người đàn ông áo sơ mi caro đứng cạnh sofa, người áo khoác xanh đậm đứng ở đảo bếp, người áo len kem sọc đứng quay lưng": "The man in the shirt with the masked shirt standing by the sofa, the man in the dark blue coat standing at kitchen island, the man in the striped sweater, stood facing his back. checkered",
+  "người đàn ông áo sơ mi xám cầm chồng đĩa gần bếp nấu, người áo sơ mi trắng đeo túi bao tử": "The man in the gray shirt with the stack of dishes by the kitchen, the white shirt with the stomach bag",
+  "người đàn ông đeo camera trên đầu cúi sát camera": "The man wearing a head camera crouched against the camera",
+  "người đàn ông đeo tạp dề W3C đứng ở bếp nấu và ba người đứng nói chuyện giữa bếp": "The man with the W3C apron was standing in the kitchen, and three people were talking in the middle of the kitchen.",
+  "người đàn ông đeo tạp dề đen đứng ở bếp nấu, ba người đứng nói chuyện ở giữa bếp": "The man with the black apron standing in the kitchen, three people talking in the middle of the kitchen.",
+  "người đàn ông đi sát camera cầm tấm thớt màu cam": "The man who's been hanging around the camera with the orange board on his hand. cutting board",
+  "người đã rửa chén chính": "The one who washed the main dishes.",
+  "người đã rửa chén chính trong ngày": "Who washed the main dishes of the day.",
+  "những người đàn ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng)": "The men standing by the window (a blue shirt, a white shirt)",
+  "những người đàn ông đứng gần cửa sổ (một người áo sơ mi xanh, một người áo sơ mi trắng) đang cầm": "The men standing by the window (a blue shirt person, a white shirt person) holding",
+  "quả dứa trên bàn": "The battery is on the table. pineapple",
+  "quả dứa trên bàn đảo": "Pinegrat on kitchen island pineapple",
+  "quả dứa trên đảo bếp": "Pinegrat on kitchen island pineapple",
+  "uống chai nước lớn": "Drink big water bottle"
+ }
+}

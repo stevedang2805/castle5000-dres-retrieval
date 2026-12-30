@@ -13,6 +13,7 @@ import json
 import re
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 
 import gradio as gr
@@ -24,6 +25,7 @@ from src import router as rt
 from src import translate as tr
 from src.config import load_config
 from src.dres import DRESClient, Formatter
+from src.qwen_vl import reorder
 from src.search import SearchEngine, add_count_prior, add_person_scores
 from src.timehint import day_part_choices, hour_label, hours_from_parts, mentioned_count, parse_count_range, parse_hours
 from src.vlm import _is_vietnamese as _is_vi
@@ -49,6 +51,20 @@ if VLM_CFG.get("enabled", False):
     from src.vlm import VLMAssistant
 
     VLM = VLMAssistant(VLM_CFG)
+RR_CFG = CFG.get("rerank", {}) or {}
+RERANKER = None
+if RR_CFG.get("enabled", False):  # xếp lại top-K bằng Qwen3-VL-Reranker (tuỳ chọn, cần GPU; nạp ở lần dùng đầu tiên)
+    from src.qwen_vl import QwenReranker
+
+    RERANKER = QwenReranker(RR_CFG)
+
+    def _warm_reranker():  # nạp sẵn ở luồng phụ, để lần tìm đầu tiên lúc thi không phải chờ
+        try:
+            RERANKER.load()
+        except Exception as e:
+            print(f"[rerank] chưa nạp được ({type(e).__name__}: {e}) -> tìm kiếm vẫn chạy, chỉ không xếp lại")
+
+    threading.Thread(target=_warm_reranker, daemon=True).start()
 OBJECTS = None
 try:  # có index/people (cell 4b) -> đọc sẵn; chưa có -> chế độ live (YOLO trên ảnh đang xem)
     from src.objects import ObjectIndex
@@ -75,6 +91,7 @@ GUARD = SubmitGuard(DRES, CFG["submission"].get("ledger") or Path(CFG["index_dir
 # trong kết quả -> đối chiếu với CORRECT/WRONG của DRES = dữ liệu benchmark thật từ mỗi buổi luyện tập/thi
 QLOG = Path(CFG["submission"].get("query_log") or GUARD.path.parent / "query_log.jsonl")
 _LAST_SEARCH = {"ts": None}
+_SCORES: OrderedDict[tuple, list[float]] = OrderedDict()  # điểm của vài danh sách kết quả gần nhất (cho reranker trộn điểm)
 # ảnh hạng 1 giữ nguyên qua 2 lần tìm liên tiếp -> gợi ý "nên nộp" (KIS02 lúc thi: hạng 1 từ giây 15 mà
 # không ai nộp, mất ~950 điểm). Theo dõi toàn app (như _LAST_SEARCH) — đổi hẳn sang truy vấn khác vẫn có thể
 # trùng ngẫu nhiên top-1, nhưng ảnh hưởng không lớn vì chỉ là một dòng gợi ý, không chặn gì.
@@ -102,7 +119,12 @@ def thumb(row: int) -> str:
             im = im.convert("RGB")
             im.thumbnail((384, 384))
             im.save(tmp, quality=85)
-        tmp.replace(out)  # ghi nguyên tử: 2 luồng cùng tạo 1 thumbnail không làm hỏng file
+        try:
+            tmp.replace(out)  # ghi nguyên tử: 2 luồng cùng tạo 1 thumbnail không làm hỏng file
+        except PermissionError:  # Windows: luồng khác vừa tạo xong đúng file này và đang mở nó -> dùng luôn file đó
+            tmp.unlink(missing_ok=True)
+            if not out.exists():
+                raise
     return str(out)
 
 
@@ -340,6 +362,7 @@ def _do_search(vi, en, next_vi, max_gap, videos, batches, k, split, dedup, gap, 
         sA = sA + fbw * ENGINE.feedback_scores(fb_pos, fb_neg)
         fnote = f" 👍 Đã tính {len(fb_pos or [])} ảnh thích" + (f", 👎 {len(fb_neg or [])} ảnh loại" if fb_neg else "") + "."
     rows, items = _ranked(sA, k, mask, dedup, gap)
+    _remember(rows, [float(sA[r]) for r in rows])
     status = f"{len(rows)} {'sự kiện' if dedup else 'kết quả'} ({time.time() - t0:.2f}s)"
     return en_show, items, rows, status + note + fallback + hnote + pnote + fnote + rnote
 
@@ -415,8 +438,40 @@ def do_similar(sel, videos, batches, k, dedup, gap):
     return items, rows, f"Ảnh giống {ENGINE.meta.stem.iat[sel]}" + (" (đã bỏ chính sự kiện đó)" if dedup else "")
 
 
+def _remember(rows, scores):
+    """Giữ điểm tìm kiếm của 16 danh sách gần nhất, để reranker trộn điểm."""
+    _SCORES[tuple(rows)] = scores
+    while len(_SCORES) > 16:
+        _SCORES.popitem(last=False)
+
+
+def rerank_rows(rows, desc, n):
+    """Xếp lại top-n: trộn điểm tìm kiếm với điểm reranker (src/qwen_vl.reorder). -> (rows mới, điểm reranker theo thứ tự mới).
+    Không còn điểm tìm kiếm (danh sách quá cũ) thì dùng hạng thay điểm."""
+    old = _SCORES.get(tuple(rows)) or [float(-i) for i in range(len(rows))]
+    p = RERANKER.score(desc, [ENGINE.path(r) for r in rows[:n]])
+    rows, old, p = reorder(list(rows), list(old), p, RERANKER.beta, RERANKER.logit)
+    _remember(rows, old)
+    return rows, p
+
+
 def do_rerank(rows, vi, en, n, items_old, next_vi=""):
-    """Kiểm chứng top-N bằng VLM (Yes/No từng ảnh) rồi xếp lại; phần sau top-N giữ nguyên."""
+    """Xếp lại top-N: có reranker (rerank.enabled) thì dùng reranker, không thì kiểm chứng Yes/No bằng VLM."""
+    if RERANKER is not None:
+        desc = (vi or "").strip() or (en or "").strip()
+        if _is_chain(vi, next_vi):  # xếp lại từng ảnh sẽ phá thứ tự E1→E2… của chuỗi
+            return gr.update(), rows, "Reranker chưa hỗ trợ tìm chuỗi nhiều sự kiện — xoá ô 'SAU đó' để dùng."
+        if not rows or not desc:
+            return gr.update(), rows, "Chưa có kết quả / truy vấn để xếp lại"
+        t0, n = time.time(), min(int(n), len(rows))
+        try:
+            new_rows, p = rerank_rows(rows, desc, n)
+        except Exception as e:  # lỗi thì giữ nguyên kết quả tìm kiếm, app vẫn dùng được
+            return gr.update(), rows, f"⚠️ Reranker lỗi, giữ thứ tự cũ: {type(e).__name__}: {e}"
+        items = [(thumb(r), f"xếp lại {s:.2f} | {ENGINE.meta.stem.iat[r]}") for r, s in zip(new_rows, p)]
+        items += [(thumb(r), caption(r)) for r in new_rows[n:]]
+        moved = "" if new_rows[0] == rows[0] else f" Hạng 1 đổi: {ENGINE.meta.stem.iat[rows[0]]} → **{ENGINE.meta.stem.iat[new_rows[0]]}**."
+        return items, new_rows, f"🔁 Đã xếp lại top-{n} bằng reranker ({time.time() - t0:.1f}s).{moved}"
     if VLM is None:
         return gr.update(), rows, "VLM đang tắt (vlm.enabled: false)"
     if _is_chain(vi, next_vi):  # xếp lại từng ảnh sẽ phá thứ tự E1→E2… của chuỗi
@@ -440,10 +495,13 @@ def do_rerank(rows, vi, en, n, items_old, next_vi=""):
                              f"xếp lên đầu. VLM có thể sai — vẫn tự xem ảnh trước khi nộp.")
 
 
-def maybe_rerank(auto, rows, vi, en, n, items, next_vi=""):
-    if not auto or VLM is None or _is_chain(vi, next_vi):
+def maybe_rerank(auto, rows, vi, en, n, items, next_vi="", prev="", fb_pos=None):
+    if not auto or (VLM is None and RERANKER is None) or not rows or _is_chain(vi, next_vi):
         return gr.update(), rows, gr.update()
-    return do_rerank(rows, vi, en, n, items, next_vi)
+    if RERANKER is not None and fb_pos:  # reranker không biết ảnh 👍, xếp lại tiếp thì MRR tụt 0,67 -> 0,37 (bench/final_table.py)
+        return gr.update(), rows, f"{prev}\n\n👍 Đang ưu tiên ảnh giống ảnh bạn đã 👍 nên không tự xếp lại (muốn thì bấm '🔁 Xếp lại')."
+    items, rows, msg = do_rerank(rows, vi, en, n, items, next_vi)
+    return items, rows, f"{prev}\n\n{msg}" if prev else msg  # giữ lại ghi chú của lần tìm (giờ đọc được, số người…)
 
 
 N_SEL = 6  # số output của select_row: sel_state, big, info, nb_gallery, nb_state, scrub
@@ -795,6 +853,10 @@ def _det():
     return OBJECTS.det if OBJECTS is not None else None
 
 
+# model cần GPU (Qwen embedding) chỉ dùng cho KIS: tab QA đã đo bằng 2 model CLIP, và để dành VRAM cho VLM (src/gpu.py)
+GPU_KEYS = {m["key"] for m in ENGINE.models if m.get("pretrained") == "hf"}
+
+
 def qa_prepare(question):
     """Câu hỏi -> (loại + mẹo, mô tả cảnh tự tách để tìm ảnh)."""
     q = (question or "").strip()
@@ -817,7 +879,7 @@ def qa_search(scene, hours, cls, conf, dedup, gap):
         return [], [], "Nhập mô tả cảnh (hoặc bấm 📈 để xếp ảnh theo số lượng)."
     vi, en_show, en_use = _prep(scene, "", True)
     mask = ENGINE.mask(hours or "", "")
-    s = ENGINE.text_scores(vi, en_use, True)
+    s = ENGINE.text_scores(vi, en_use, True, skip=GPU_KEYS)
     if dedup:
         ev = ENGINE.topk_events(s, 60, mask, int(gap))
         rows = [r for r, _, _ in ev]
@@ -1345,7 +1407,8 @@ with gr.Blocks(title="DRES Search") as demo:
                             b_step = gr.Number(label="Mỗi ảnh cách nhau (frame ≈ giây)", value=30, scale=1)
                             b_people = gr.Checkbox(label="Bỏ ảnh không có người", value=True, scale=1)
                             btn_browse = gr.Button("🕒 Xem cả giờ", scale=1)
-                    with gr.Accordion("Nâng cao: sự kiện nối tiếp · lọc giờ · gom sự kiện · kiểm chứng VLM",
+                    with gr.Accordion("Nâng cao: sự kiện nối tiếp · lọc giờ · gom sự kiện · " +
+                                      ("xếp lại bằng reranker" if RERANKER is not None else "kiểm chứng VLM"),
                                       open=False):
                         q_next = gr.Textbox(
                             label="Sự kiện xảy ra SAU đó (tuỳ chọn) — mỗi dòng 1 sự kiện, theo thứ tự thời gian",
@@ -1364,9 +1427,12 @@ with gr.Blocks(title="DRES Search") as demo:
                                             value=int(CFG.get("search", {}).get("event_gap", 30)))
                         topk = gr.Slider(12, 300, value=96, step=12, label="Số kết quả")
                         with gr.Row():
-                            rr_n = gr.Slider(5, 60, value=20, step=5, label="Kiểm chứng top-N bằng VLM", scale=2)
-                            btn_rr = gr.Button("✅ Kiểm chứng", scale=1)
-                            rr_auto = gr.Checkbox(label="Tự kiểm chứng sau mỗi lần tìm", value=False, scale=1)
+                            _rr = RERANKER is not None
+                            rr_n = gr.Slider(5, 60, value=RERANKER.top_k if _rr else 20, step=5, scale=2,
+                                             label="Xếp lại top-N bằng reranker" if _rr else "Kiểm chứng top-N bằng VLM")
+                            btn_rr = gr.Button("🔁 Xếp lại" if _rr else "✅ Kiểm chứng", scale=1)
+                            rr_auto = gr.Checkbox(label="Tự xếp lại sau mỗi lần tìm" if _rr else "Tự kiểm chứng sau mỗi lần tìm",
+                                                  value=_rr and bool(RR_CFG.get("auto", True)), scale=1)
                     status = gr.Markdown()
                     gallery = gr.Gallery(label="Kết quả", columns=6, height=720, allow_preview=False, interactive=False)
                     with gr.Accordion("🕒 Kết quả nằm ở giờ nào (dải thời gian)", open=True):
@@ -1527,18 +1593,19 @@ with gr.Blocks(title="DRES Search") as demo:
     search_outputs = [q_en, gallery, rows_state, status]
     rr_inputs = [rows_state, q_vi, q_en, rr_n, gallery, q_next]
     rr_outputs = [gallery, rows_state, status]
+    rr_auto_inputs = [rr_auto] + rr_inputs + [status, fb_pos]
     btn_search.click(lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     q_vi.submit(lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     btn_search_en.click(lambda *a: do_search(*a, False), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     btn_plan_chain.click(apply_chain_plan, [q_vi, q_next], [q_vi, q_next]).then(
         lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     btn_rr.click(do_rerank, rr_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
@@ -1561,11 +1628,11 @@ with gr.Blocks(title="DRES Search") as demo:
     btn_fb_clear.click(fb_clear, None, fb_outputs)
     btn_append_hint.click(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
         lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     q_hint_new.submit(append_hint, [q_vi, q_hint_new], [q_vi, q_hint_new]).then(
         lambda *a: do_search(*a, True), search_inputs, search_outputs).then(
-        maybe_rerank, [rr_auto] + rr_inputs, rr_outputs).then(
+        maybe_rerank, rr_auto_inputs, rr_outputs).then(
         update_timeline, [rows_state], [timeline_html])
     btn_kis.click(submit_kis, [eval_dd, sel_state, allow_sub, override, log, rows_state], [log]).then(
         lambda l: (False, first_line(l)), [log], [override, kis_res])

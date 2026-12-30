@@ -12,7 +12,7 @@ Sửa các lỗi thấy trong buổi thi 1/12 (nhật ký query_log.jsonl):
   2) looks_bad(): bản dịch hỏng (không đổi gì, còn chữ Việt, lặp vô nghĩa, dài bất thường) bị loại -> thử nguồn kế
      tiếp; mọi nguồn hỏng thì trả 'lỗi' (app khi đó chỉ dùng SigLIP2 với câu tiếng Việt).
 
-Sửa thêm (03/12, đo trên đề thi thật — docs/de_xuat_nang_cap.md mục 2): Google không gọi được từ Colab -> cả 120 câu
+Sửa thêm (03/12, đo trên đề thi thật): Google không gọi được từ Colab -> cả 120 câu
 benchmark rơi về model offline opus-mt-vi-en, và model này DỊCH HỎNG cả những từ tiếng Anh GLOSSARY đã chèn sẵn vào câu
 ('toaster' -> 'carster', 'cutting board' -> 'plying boards', 'pineapple' -> 'batteries' — không giống Google, vốn giữ
 nguyên từ tiếng Anh chen giữa câu Việt). 3) repair_glossary(): sau khi dịch, nếu thuật ngữ GLOSSARY đã chèn bị dịch hỏng

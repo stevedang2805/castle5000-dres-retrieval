@@ -77,6 +77,14 @@ class SearchEngine:
             if load_text_models:
                 if encoder_factory:
                     enc = encoder_factory(m)
+                elif m.get("pretrained") == "hf":  # Qwen3-VL-Embedding (tuỳ chọn, cần GPU) — lỗi thì tìm bằng các model còn lại
+                    try:
+                        from .qwen_vl import QwenTextEncoder
+
+                        enc = QwenTextEncoder(m["arch"], m.get("quant", ""), vram_gb=m.get("vram_gb", 4.0))
+                    except Exception as e:
+                        print(f"[search] BỎ QUA model '{m['key']}' ({type(e).__name__}: {e}) -> dùng các model còn lại")
+                        continue
                 else:
                     from .encoders import OpenCLIPEncoder
 
@@ -134,14 +142,14 @@ class SearchEngine:
                 cache[t] = v
         return np.stack([cache[t] for t in texts])
 
-    def model_scores(self, vi: str, en: str, split: bool = True, query_mode: str | None = None) -> dict:
-        """Điểm thô của từng model: {key: array N}. query_mode:
+    def model_scores(self, vi: str, en: str, split: bool = True, query_mode: str | None = None, skip=()) -> dict:
+        """Điểm thô của từng model: {key: array N}; skip = các key bỏ qua. query_mode:
         'avg'   = trung bình embedding của cả câu + từng câu con rồi tính cosine (mặc định cũ),
         'multi' = cosine riêng cho từng câu -> z-score -> trung bình (mỗi chi tiết có tiếng nói ngang nhau)."""
         query_mode = query_mode or self.cfg.get("search", {}).get("query_mode", "avg")
         out = {}
         for m in self.models:
-            texts = self._texts(m, vi, en, split)
+            texts = [] if m["key"] in skip else self._texts(m, vi, en, split)
             if not texts:
                 continue
             E = self._encode(m, texts)
@@ -190,12 +198,13 @@ class SearchEngine:
 
     def text_scores(self, vi: str, en: str, split: bool = True, fusion: str | None = None,
                     weights: dict | None = None, query_mode: str | None = None,
-                    tile_weight: float | None = None) -> np.ndarray:
-        """tile_weight: trọng số điểm ô ảnh (None = search.tile_weight trong config, mặc định 0 = tắt)."""
-        per = self.model_scores(vi, en, split, query_mode)
+                    tile_weight: float | None = None, skip=()) -> np.ndarray:
+        """tile_weight: trọng số điểm ô ảnh (None = search.tile_weight trong config, mặc định 0 = tắt).
+        skip: key các model không dùng cho lần này."""
+        per = self.model_scores(vi, en, split, query_mode, skip)
         if not per:
             if vi and not en:  # không có model nào nhận tiếng Việt -> đành dùng câu gốc cho model EN
-                return self.text_scores(vi, vi, split, fusion, weights, query_mode, tile_weight)
+                return self.text_scores(vi, vi, split, fusion, weights, query_mode, tile_weight, skip)
             raise ValueError("Truy vấn rỗng")
         total = self.fuse(per, fusion, weights)
         tw = self.cfg.get("search", {}).get("tile_weight", 0) if tile_weight is None else tile_weight

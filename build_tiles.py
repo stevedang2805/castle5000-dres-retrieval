@@ -104,6 +104,9 @@ def main():
     for mcfg in cfg["models"]:
         if args.models and mcfg["key"] not in args.models:
             continue
+        if mcfg.get("pretrained") == "hf":  # Qwen3-VL-Embedding chỉ dùng cả ảnh, không có chỉ mục ô
+            print(f"[{mcfg['key']}] không dùng ô ảnh -> bỏ qua")
+            continue
         run_model(cfg, mcfg, meta, args.batch_size, args.workers, args.part_size)
     print("Xong. Ô ảnh ở:", Path(cfg["index_dir"]) / "tiles")
 

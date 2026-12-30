@@ -1,13 +1,13 @@
 # Bộ test KIS nhỏ (Batch3)
 
-`kis_batch3.jsonl` — 12 câu hỏi kiểu KIS do Claude tự viết sau khi xem ảnh Batch3 (22/11/2026).
+`kis_batch3.jsonl` — 12 câu hỏi kiểu KIS tự soạn có công cụ AI hỗ trợ, sau khi xem ảnh Batch3 (22/11/2026).
 `targets` = mọi frame trong Batch3 thoả mô tả (đã xem ±5 frame quanh mỗi khoảnh khắc) — theo luật,
 nộp frame nào trong sự kiện cũng đúng.
 
 Giới hạn — đọc trước khi tin số liệu:
 - Chỉ 12 câu, chỉ Batch3 (1380 ảnh). Benchmark tự giới hạn tìm kiếm trong Batch3, vì ảnh ở Batch1/2
   có thể cũng khớp mô tả mà chưa ai kiểm tra.
-- Do 1 người (Claude) viết và gán nhãn; frame lân cận ngoài ±5 không được kiểm tra hết.
+- Chỉ gán nhãn một lượt, chưa có người thứ hai soát; frame lân cận ngoài ±5 không được kiểm tra hết.
 - Câu hỏi thật của BTC có thể khác văn phong. Hãy thêm câu KIS thật đã biết đáp án (từ buổi luyện tập)
   vào file này — đó mới là bộ test đáng tin nhất.
 - Câu KIS mẫu trên Viewer ("người đàn ông mở cửa tủ lạnh… thầy Linh áo len xanh") KHÔNG có trong bộ này
@@ -36,7 +36,7 @@ Giới hạn — đọc trước khi tin số liệu:
 
 # Bộ test QA nhỏ (Batch3)
 
-`qa_batch3.jsonl` — 25 câu hỏi kiểu QA do Claude tự đặt sau khi xem ảnh Batch3 ở độ phân giải gốc (29/11/2026).
+`qa_batch3.jsonl` — 25 câu hỏi kiểu QA tự soạn có công cụ AI hỗ trợ, sau khi xem ảnh Batch3 ở độ phân giải gốc (29/11/2026).
 Mỗi câu có: `question` (tiếng Việt), `type`, `answer` + `accept` (các cách viết được tính đúng), `evidence` (ảnh
 chứa đáp án), `scene` / `scene_en` (mô tả cảnh viết tay để đo phần tìm ảnh), `note`.
 
@@ -45,7 +45,7 @@ tạp dề W3C, tủ lạnh Samsung), màu (4), **đang cầm gì (5, trong đó
 đang mở gì (1), vị trí (2), hành động (1), có/không (1), thời gian (1). Thêm ngày 29/11 (lần 2): qa20–qa25.
 
 Giới hạn — đọc trước khi tin số liệu:
-- 25 câu, 1 người đặt và tự kiểm (Claude), chỉ Batch3. KHÔNG phải câu hỏi của BTC; văn phong thật có thể khác.
+- 25 câu, chỉ kiểm một lượt, chỉ Batch3. KHÔNG phải câu hỏi của BTC; văn phong thật có thể khác.
 - Số người do đếm bằng mắt trên ĐÚNG ảnh `evidence[0]`; khung lân cận có thể chênh ±1.
 - Đáp án "thời gian" = giờ trong tên file (13_2481 → 13). Nếu BTC hỏi giờ đồng hồ thật thì cần quy đổi khác.
 - Không có câu "đông nhất cả bộ dữ liệu": không đếm tay hết 1380 ảnh được. Quan sát khi xem: giờ 11 có khoảnh khắc
@@ -93,24 +93,53 @@ Mã hoá chữ (model SigLIP2 + DFN ~8 GB) chỉ cần làm 1 lần trên Colab.
 kèm cách khắc phục (chạy lại với `--save-text-cache` trên Colab). Chỉnh tham số trên `bench/kis_all.jsonl`, rồi kiểm lại trên
 `bench/kis_official.jsonl` (đừng chỉnh thẳng trên bộ đề thi).
 
-## Nâng cấp đợt 2 (12/12): model vài tỷ tham số, luật, nhãn mở — kết quả ở `docs/nang_cap_dot2.md`
+## Qwen3-VL trên đề thi (25–28/12)
 
 Mọi lệnh dưới đây: chọn trọng số trên `bench/kis_all.jsonl`, báo số trên `bench/kis_official.jsonl`, chạy được trên CPU
 với `--text-cache bench/colab_20261203_v2/text_cache_v2.npz` (vector câu SigLIP2/DFN đã mã hoá sẵn).
 
 | Lệnh | Làm gì / ra file |
 |---|---|
-| `python bench/person_attrs.py --pretrained <siglip2 .bin>` | nhãn zero-shot từng người (giới tính, 15 màu áo, hoạ tiết) → `index/people/attrs_siglip2.npz` |
-| `python bench/yoloe_tags.py --data-root <ảnh> --weights yoloe-11l-seg-pf.pt` | nhãn vật từ vựng mở (4.585 tên) → `index/people/yoloe_objects.csv` (~45 phút CPU) |
-| `python bench/upgrade_v2.py --text-cache …` | lưới luật (gender, cloth, obj, alone, oobj) + model thứ 3 (`--q3-key`); `--oracle [--oracle-tile]` = trần của router; ghi thêm `*_ranks.csv` (hạng từng lượt) |
-| `python bench/build_metaclip2.py --data-root <ảnh>` | MetaCLIP 2 worldwide (đa ngôn ngữ) → `index/emb/metaclip2b16` + vector câu |
-| `python bench/build_qwen3vl.py cand --model <Qwen3-VL-Embedding-2B> --data-root <ảnh>` | Qwen3-VL-Embedding chỉ cho ảnh top-30 (tầng xếp hạng lại, CPU) → `bench/upgrade_v2/rerank_scores_qwen3vl2b.json` |
-| `python bench/build_qwen3vl.py images … --device cuda` | (GPU) nhúng cả 5.000 ảnh → `index/emb/qwen3vl2b*` |
 | `python bench/rerank_qwen3vl.py candidates / score / eval` | Qwen3-VL-Reranker (cross-encoder) chấm top-K; `eval --scores <file> --k 10` đo mọi file điểm cùng định dạng |
-| `python bench/count_window_eval.py --text-cache …` | cửa sổ đếm người [n−lo, n+hi] × trọng số × n tối thiểu (bộ chỉnh không có câu nói số người → đối chiếu thêm `bench/count_gt.jsonl`) |
-| `python bench/tile_router_eval.py --text-cache …` | router luật cho trọng số ô ảnh (theo câu có nhắc vật / tả người), chọn trên bộ chỉnh |
 | `python bench/qwen_embed.py` (GPU) → `python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model` | nhúng 5.000 ảnh bằng Qwen3-VL-Embedding-2B; đo thay DFN / thêm model thứ 3 |
 | `python bench/combined_eval.py --config … --out-dir bench/combined` (cell 6 `colab_verify.ipynb`) | đo gộp 2/3 model × cửa sổ đếm, xuất ứng viên cho `rerank_qwen3vl.py --dir` |
 | `python bench/verify_ui.py --text-cache …` | lọc theo buổi, số ảnh phải tua, mô phỏng 👍 |
-| `python bench/nnn_eval.py`, `python bench/clean_query_eval.py` | chuẩn hoá hubness NNN; bỏ câu "Sau đó/Trước đó" khỏi phần CLIP |
-| `python bench/vlm_label.py` → `python bench/labels_eval.py --labels …` | (GPU) VLM gắn nhãn JSON từng ảnh → tìm bằng mô tả + luật trên nhãn VLM |
+
+## Đợt 3 (28/12): Qwen embedding + reranker, bộ câu lớn hơn — kết quả ở `docs/nang_cap_dot3.md`
+
+**Bộ câu mới `kis_dev45.jsonl`** — 45 cảnh × 3 mốc gợi ý = 135 câu, dùng để CHỌN cấu hình. Mã cảnh nằm trong
+khoảng D00–D63 nhưng không liên tục, vì những ảnh không viết được câu rõ ràng đã bị bỏ. Đọc trước khi tin số:
+- Soạn bằng công cụ AI khi xem ảnh lấy ngẫu nhiên, **trước** khi xem kết quả của hệ thống; nhóm chưa soát lại. Không phải câu của BTC.
+- Tìm trên cả 5.000 ảnh nên khó hơn `kis_all.jsonl` (chỉ tìm trong 1 batch). Ảnh gần giống mà không ghi trong `targets` vẫn bị tính là sai.
+- 3 câu của `kis_all.jsonl` có cùng ảnh đáp án với đề thi: `testcard`–KIS11, `qr_laptop`–KIS09, `face_closeup`–KIS06.
+
+| Lệnh | Làm gì |
+|---|---|
+| `python bench/final_table.py` | **bảng số cuối**: 2 model → + Qwen → + reranker, khoảng 90%, mức nhiễu, mô phỏng 👍. Đọc `bench/dot3/`, không cần GPU, ~1 phút |
+| `python bench/opt_eval.py …` | bộ đo dùng chung cho 3 bộ câu (mức ảnh, mức sự kiện, bootstrap theo cảnh) |
+| `python bench/text_variants.py …` (GPU) | dịch câu bằng Qwen3-VL-4B, mã hoá mọi câu cho 3 model |
+| `python bench/rerank_opt3.py pool / eval` | gom ứng viên top-K ảnh và sự kiện; chọn K, β của reranker (`--ks`), so với cấu hình đang dùng (`--ref`). Chấm điểm bằng `bench/rerank_qwen3vl.py score` (GPU) |
+| `python bench/clip_big.py --models pe_g mc2_g siglip2_g` (GPU, ~50 phút T4) | CLIP cỡ tỷ tham số: thêm hoặc thay cho SigLIP2, DFN → không có lợi |
+| `python bench/rerank_k40.py` | xếp lại 40 sự kiện so với 20, ảnh 640 so với 896 px → giữ top-20, 896 px. Không cần GPU, ~10 giây |
+
+Cấu hình luôn được chọn trên dev + tune, mỗi cảnh một phiếu
+(`opt_eval.scene_mean`).
+
+`bench/dot3/`: `text_vectors.npz` (vector câu của 3 model, float16), `translations.json` (bản dịch opus-mt), `rerank_scores_2b_vi.json`
+(Qwen3-VL-Reranker-2B, câu tiếng Việt, ảnh 896 px, chạy trên T4), `rerank_scores_2b_vi_640.json` (40 sự kiện, ảnh 640 px),
+`ket_qua_gpu_29-12.txt` (kết quả in ra của lần chạy 29/12).
+
+## Đợt 4 (30/12): tab hỏi đáp, bản 8B — kết quả ở `docs/nang_cap_dot4.md`
+
+| Lệnh | Làm gì |
+|---|---|
+| `python bench/qa_text_eval.py [--chi-tiet]` | tab QA nên tìm ảnh bằng câu chữ nào, model nào: 30 câu × 5 cách viết × 2 bộ model. Đọc `bench/dot4/`, không cần GPU, ~10 giây |
+| `python bench/qa_bench.py --vlm` (GPU) | tab QA: tìm ảnh bằng chứng, đếm bằng YOLO, trả lời bằng Qwen2.5-VL-3B |
+| `python bench/smoke_qwen_t4.py` (GPU) | chạy thử cả cấu hình Qwen: thời gian, VRAM, nhường chỗ cho model hỏi đáp |
+| `python bench/chay_8b.py …` (GPU) → `python bench/gop_8b.py <thư mục>` | chấm bản 8B nén 4-bit trên máy có GPU, rồi gộp và so theo luật đã chốt (`docs/nang_cap_dot4.md` mục 5) → không hơn bản 2B |
+| `python bench/qa_vlm.py viec / hoi (GPU) / cham` | so các model hỏi đáp trên 36 câu: ảnh đúng, ảnh đầu tiên và 3 ảnh đầu tìm được → Qwen3.5-9B nén 4-bit tốt nhất. Câu trả lời đã lưu ở `bench/dot4/qa_vlm/` |
+| `python bench/dot_cuoi.py` | đợt đo cuối: reranker ảnh 1280 px, reranker 8B không nén, Qwen3.5-9B có/không so với cấu hình D → không hướng nào hơn rõ. Đọc điểm ở `bench/dot4/`, CPU, ~12 giây |
+| `python bench/cau_ngan.py` | giảm hoặc tắt ô ảnh ở câu ngắn, kiểm trên bộ 135 câu và đề thi → không hơn rõ, giữ nguyên. Không cần GPU, ~20 giây |
+
+`bench/dot4/`: `ket_qua_gpu_30-12.txt` (kết quả in ra của lần chạy T4), `qa_cau.json` (5 cách viết của 36 câu + 6 câu đề thi, bản dịch opus-mt),
+`qa_vectors.npz` (vector các câu đó cho 3 model, float16).

@@ -23,9 +23,11 @@ rồi nộp đáp án lên máy chủ **DRES** của cuộc thi.
   phản hồi đúng/sai cảnh, tua frame liền kề, ô chọn buổi trong ngày.
 - **Giao diện:** Gradio, hai tab KIS và QA; lớp bảo vệ chặn nộp trùng, nộp nhầm loại task, nộp QA khi bài trước còn chờ chấm.
 - **Kết quả buổi thi 01/12/2026:** 7/16 câu KIS, 6/6 câu QA, hạng 13/16. Sau thi, đo trên chính 96 truy vấn của đề thi:
-  MRR 0.245 → **0.348** (R@30 0.40 → 0.52); thêm Qwen3-VL-Embedding-2B làm mô hình thứ ba: **0.386** (chưa đưa vào app).
-- **Đo gộp 28/12** ([docs/nang_cap_dot2.md](docs/nang_cap_dot2.md) mục 3.12): thêm cửa sổ đếm người hẹp hơn và Qwen3-VL-Reranker-2B xếp
-  lại top-10 → MRR **0.414** (gốc 0.348; chưa đưa vào app); các thử nghiệm khác trong đợt 2 không có lợi.
+  MRR mức ảnh 0.245 → **0.348** (R@30 0.40 → 0.52).
+- **Tuỳ chọn, cần GPU (28/12):** thêm Qwen3-VL-Embedding-2B làm mô hình thứ ba và Qwen3-VL-Reranker-2B xếp lại 20 sự kiện đầu → MRR mức sự kiện
+  trên đề thi **0.421 → 0.497**, trên 135 câu mới **0.216 → 0.288**. Bật bằng cell 3b của notebook; mặc định tắt.
+  Bảng đầy đủ và các hướng không có lợi: [docs/nang_cap_dot3.md](docs/nang_cap_dot3.md); chạy thử trên T4, bản 8B và tab QA:
+  [docs/nang_cap_dot4.md](docs/nang_cap_dot4.md).
 
 ```
  Colab GPU (một lần)                                  Máy cá nhân hoặc Colab
@@ -63,7 +65,7 @@ Kho mã không chứa ảnh và chỉ mục (quá lớn). Cần hai thứ:
    [index trên Google Drive](https://drive.google.com/drive/folders/1lwk4gMEHCRIKfdQhsJwMMqIKpKldB6fV)
    và đặt thành `index/` ở thư mục gốc, **hoặc** tự dựng bằng lệnh ở mục dưới. Thư mục gồm:
    `meta.csv` (đường dẫn, giờ, frame của từng ảnh), `emb/siglip2`, `emb/dfn` (vector ảnh),
-   `tiles/` (vector 8 ô mỗi ảnh), `people/` (người và vật YOLO phát hiện), `emb/qwen3vl` (chỉ cho thí nghiệm Qwen).
+   `tiles/` (vector 8 ô mỗi ảnh), `people/` (người và vật YOLO phát hiện), `emb/qwen3vl` (chỉ cần khi bật Qwen, cell 3b).
 
 Đường dẫn chỉnh trong `config.yaml` (`data_root`, `index_dir`).
 
@@ -95,6 +97,8 @@ python bench/ablation.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz
 python bench/verify_ui.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz
 # Qwen3-VL-Embedding-2B (cần index/emb/qwen3vl: dựng bằng bench/qwen_embed.py trên GPU)
 python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model
+# bảng số mới nhất: 2 mô hình -> + Qwen -> + reranker, trên 3 bộ câu (~1 phút)
+python bench/final_table.py
 # so từng yếu tố (mô hình, trọng số, zsum/RRF, VI/EN, tách câu), có cả mức sự kiện
 python benchmark.py --bench bench/kis_official.jsonl --text-cache bench/colab_20261203_v2/text_cache_v2.npz
 ```
@@ -107,6 +111,9 @@ Notebook `colab_verify.ipynb` chạy cả ba lệnh đầu trên Colab.
 ```bash
 python app.py            # mở http://127.0.0.1:7860   (trên Colab: python app.py --share)
 ```
+
+Có GPU (Colab T4) thì chạy thêm **cell 3b** của `colab_build_index.ipynb` để bật Qwen embedding + reranker: kết quả hiện ngay như cũ, khoảng 5 giây sau
+20 sự kiện đầu tự xếp lại. Thiếu GPU hoặc thiếu chỉ mục Qwen thì app báo rồi chạy bằng 2 mô hình gốc. Cần `sentence-transformers>=5.4`.
 
 Muốn nộp bài thật lên DRES: điền `dres.base_url` và `dres.username` trong `config.yaml`; **mật khẩu nhập lúc chạy,
 không ghi vào file** (notebook hỏi bằng `getpass`). Chỉ máy tick "🔓 Tôi là người nộp bài" mới nộp được;
@@ -155,6 +162,10 @@ Giờ đọc từ câu: [8, 9, 10, 11]
 |---|---|---|
 | Từng cải tiến, cấu hình chốt (Bảng 9, Hình 7) | `bench/ablation.py` | `bench/ablation_recheck.csv` |
 | Phản hồi 👍, lọc theo buổi, tua frame (mục 5.4) | `bench/verify_ui.py` | `bench/verify_ui_results.txt` |
+| Đo gộp Qwen + reranker trên đề thi (Bảng 13) | `bench/combined_eval.py` | `bench/combined_results.txt` |
+| Qwen embedding + reranker trên 3 bộ câu (Bảng 14), mô phỏng 👍 | `bench/final_table.py` | `docs/nang_cap_dot3.md`, `bench/dot3/` |
+| Tab QA: cách viết câu để tìm ảnh, mô hình trả lời (30/12) | `bench/qa_text_eval.py` | `docs/nang_cap_dot4.md`, `bench/dot4/` |
+| Các hướng thử cuối: ảnh 1280 px, reranker 8B không nén, Qwen3.5-9B có/không (Phụ lục C); giảm ô ảnh ở câu ngắn | `bench/dot_cuoi.py`, `bench/cau_ngan.py` | `docs/nang_cap_dot4.md` mục 8 và 9, `bench/dot4/do_dot_cuoi.txt` |
 | Qwen3-VL-Embedding-2B (Bảng 12) | `bench/qwen_embed.py`, `bench/qwen_test.py` | `bench/qwen_test_results.txt` |
 | Kết quả âm: PRF, làm mượt, RRF, một mô hình | `benchmark.py` | `bench/colab_20261203/` |
 | Kiểm lại top-10 bằng VLM, tìm chuỗi ATLAS | `benchmark.py --vlm-rerank 10 --chain bench/chain_set.jsonl` (GPU) | `bench/colab_20261203_v2/` |
@@ -176,6 +187,10 @@ search_cli.py        truy vấn từ dòng lệnh
 submit.py            nộp bài / kiểm tra DRES từ dòng lệnh (qua lớp bảo vệ)
 benchmark.py         đo R@K, MRR mức ảnh và mức sự kiện
 src/search.py        tìm kiếm, gộp z-score, ô ảnh, gom sự kiện, frame lân cận
+src/qwen_vl.py       (tuỳ chọn, GPU) Qwen3-VL-Embedding và reranker xếp lại top-20
+src/gpu.py           chia VRAM giữa reranker và mô hình hỏi đáp
+src/qa.py            nhận loại câu hỏi, tách phần tả cảnh, chuẩn hoá đáp án
+src/vlm.py           hỏi đáp trên ảnh bằng Qwen2.5-VL, tuỳ chọn Qwen3.5-9B (GPU)
 src/chain.py         tìm chuỗi "A rồi B" (ATLAS)
 src/translate.py     dịch Việt -> Anh + bảng thuật ngữ
 src/timehint.py      đọc giờ, buổi, số người trong câu
@@ -183,5 +198,5 @@ src/guard.py         lớp bảo vệ nộp bài
 src/dres.py          client DRES API v2
 bench/               bộ câu hỏi có đáp án, các script đo và kết quả đã lưu
 tests/               test tự động (pytest)
-docs/                tài liệu nhóm; hướng dẫn đầy đủ từng tính năng: docs/HUONG_DAN_CHI_TIET.md
+docs/                kết quả thi, kết quả đo; hướng dẫn đầy đủ từng tính năng: docs/HUONG_DAN_CHI_TIET.md
 ```

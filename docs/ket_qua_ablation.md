@@ -38,7 +38,7 @@ Kết quả âm cũng có ý nghĩa:
 | **Chọn: ô ảnh ×0.5 + giờ +2.0 + số người +1.0 + người ×0.25** | **0.629** | **0.333** | **0.29** | **0.41** | **0.53** | **0.57** |
 
 Tức là trên đề thi thật: MRR **+36%**, R@10 0.32 → 0.41, ảnh đúng vào top-30 từ 36% lên 53% truy vấn. Các cấu hình
-đứng đầu bộ chỉnh chênh nhau < 0.003 MRR; chọn trọng số người nhỏ (0.25) cho an toàn (**03/12 đêm: đã tắt, `person_weight: 0`** — đo lại với bản dịch mới + index người mới cho thấy không có lợi, xem TONG_HOP 11.6). Đã bật trong `config.yaml`.
+đứng đầu bộ chỉnh chênh nhau < 0.003 MRR; chọn trọng số người nhỏ (0.25) cho an toàn (**03/12 đêm: đã tắt, `person_weight: 0`** — đo lại với bản dịch mới + index người mới cho thấy không có lợi). Đã bật trong `config.yaml`.
 
 ## Theo từng câu và mốc gợi ý (hạng ảnh đúng, GỐC → mới; – = ngoài top-300)
 
@@ -63,7 +63,7 @@ Tức là trên đề thi thật: MRR **+36%**, R@10 0.32 → 0.41, ảnh đúng
 ## Hạn chế
 
 - Bộ chỉnh chỉ 24 câu, bộ kiểm 16 câu — chênh lệch vài câu đã đổi số đáng kể; nên đọc như xu hướng.
-- Đếm người dùng ngưỡng cũ (lần đếm lại det_v2 chưa chạy xong trên Drive).
-- Chưa đo lại bằng các câu đội đã gõ lúc thi (`bench/replay_log.py`) với cấu hình mới — cần chạy trên Colab (các câu
-  đó chưa có trong text_cache).
+- Các bảng ở đây dùng ngưỡng đếm người cũ. Đo lại với ngưỡng mới: MRR lệch không quá 0.002.
+- Chưa đo lại bằng các câu đội đã gõ lúc thi (`bench/replay_log.py`) với đúng cấu hình chốt. Lần chạy lại ngày 03/12
+  dùng ô ảnh 1.0 và giờ 1.0: điểm ước lượng gần như không đổi.
 - Ô ảnh tốn thêm ~30 ms/truy vấn và ~350 MB RAM (2 model × 40 000 ô).

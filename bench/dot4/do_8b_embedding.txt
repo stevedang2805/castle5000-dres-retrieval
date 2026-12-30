@@ -1,0 +1,7 @@
+[opus] 2 model                               dev 0.168 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+[opus] 2 model + qwen3vl                     dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+[opus] 2 model + qwen3vl8b                   dev 0.165 (R1 0.10 R10 0.29 R30 0.43 R100 0.67) | tune 0.620 (R1 0.46 R10 0.83 R30 0.92 R100 0.92) | test 0.377 (R1 0.32 R10 0.46 R30 0.52 R100 0.71) | sự kiện dev 0.207 tune 0.722 test 0.455
+[opus] 2 model + cả hai bản Qwen             dev 0.164 (R1 0.09 R10 0.31 R30 0.45 R100 0.67) | tune 0.655 (R1 0.54 R10 0.83 R30 0.92 R100 1.00) | test 0.389 (R1 0.33 R10 0.47 R30 0.54 R100 0.71) | sự kiện dev 0.198 tune 0.775 test 0.459
+  cả hai bản Qwen so với bản 2B (mức sự kiện, chưa tính reranker), trên dev: -0.018 (90%: -0.037 … -0.001)
+  cả hai bản Qwen so với bản 2B (mức sự kiện, chưa tính reranker), trên test: -0.010 (90%: -0.050 … +0.027)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ bản 2B (mức sự kiện, chưa tính reranker)

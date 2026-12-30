@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import contextlib
-import gc
 
 import numpy as np
 import torch
@@ -29,12 +28,15 @@ class OpenCLIPEncoder:
         )
         self.model.eval()
         self.tokenizer = open_clip.get_tokenizer(arch)
+        from .gpu import trim_ram
+
+        trim_ram()  # checkpoint fp32 (~4 GB với ViT-H / so400m) đã lên GPU -> trả RAM ngay
         self.text_only = text_only
         if text_only:
             # khi truy vấn chỉ cần nhánh văn bản (embedding ảnh đã có trong index)
             # -> bỏ nhánh ảnh để tiết kiệm ~40-60% RAM/VRAM, chừa chỗ cho VLM
             self.model.visual = None
-            gc.collect()
+            trim_ram()
             if self.device == "cuda":
                 torch.cuda.empty_cache()
 

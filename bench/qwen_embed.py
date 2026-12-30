@@ -3,144 +3,25 @@
     # 1) dựng chỉ mục ảnh (~5.000 ảnh, chạy tiếp được nếu Colab ngắt): index/emb/qwen3vl/part_*.npy
     python bench/qwen_embed.py --config config.colab.yaml --repo /content/Qwen3-VL-Embedding
 
-Cách nạp mô hình:
-  - Ưu tiên code CHÍNH THỨC của Qwen (git clone https://github.com/QwenLM/Qwen3-VL-Embedding -> --repo),
-    lớp Qwen3VLEmbedder, nạp theo đường dẫn file (repo của Qwen cũng có thư mục tên `src` -> không import thẳng được).
-  - Không có repo / nạp lỗi -> tự cài đặt lại theo mô tả trên thẻ mô hình: chat template với lời dặn hệ thống
-    ("Represent the user's input." cho ảnh), lấy vector của token cuối, chuẩn hoá L2. Script in ra đang dùng cách nào.
+Phần nạp mô hình + mã hoá nằm ở src/qwen_vl.py (app dùng chung).
 Ảnh được thu nhỏ về cạnh dài --max-side (mặc định 960 px, ~500 token ảnh) trước khi đưa vào mô hình cho nhanh.
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
-import inspect
 import json
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-MODEL_ID = "Qwen/Qwen3-VL-Embedding-2B"
+from src.qwen_vl import DOC_INSTRUCTION, EMBED_ID as MODEL_ID, QUERY_INSTRUCTION, QwenEmbedder, SCENE_INSTRUCTION  # noqa: E402
+
 KEY = "qwen3vl"
-QUERY_INSTRUCTION = "Retrieve images or text relevant to the user's query."  # ví dụ trong README của Qwen
-DOC_INSTRUCTION = "Represent the user's input."  # lời dặn mặc định của mô hình
-
-
-def _pick_dtype(torch):
-    if not torch.cuda.is_available():
-        return torch.float32
-    major, _ = torch.cuda.get_device_capability()
-    return torch.bfloat16 if major >= 8 else torch.float16  # T4 (7.5) không có bf16 -> fp16
-
-
-class QwenEmbedder:
-    """encode_text(list[str]) / encode_images(list[PIL.Image]) -> np.ndarray (n, 2048) đã chuẩn hoá L2."""
-
-    def __init__(self, repo: str | None = None, model_id: str = MODEL_ID, dtype: str = "auto"):
-        import torch
-
-        self.torch = torch
-        self.dtype = {"fp16": torch.float16, "bf16": torch.bfloat16, "fp32": torch.float32}.get(dtype) or _pick_dtype(torch)
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.model_id = model_id
-        self.impl = None
-        if repo:
-            try:
-                self._load_official(Path(repo))
-            except Exception as e:  # noqa: BLE001
-                print(f"[qwen] không nạp được code chính thức ({type(e).__name__}: {e}) -> dùng bản tự cài đặt")
-        if self.impl is None:
-            self._load_own()
-        print(f"[qwen] {model_id} | cách nạp: {self.impl} | dtype {self.dtype} | {self.device}")
-
-    # --- cách 1: code chính thức
-    def _load_official(self, repo: Path):
-        f = repo / "src" / "models" / "qwen3_vl_embedding.py"
-        if not f.exists():
-            cand = list(repo.rglob("qwen3_vl_embedding.py"))
-            if not cand:
-                raise FileNotFoundError(f"không thấy qwen3_vl_embedding.py trong {repo}")
-            f = cand[0]
-        spec = importlib.util.spec_from_file_location("qwen3_vl_embedding_official", f)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        cls = mod.Qwen3VLEmbedder
-        params = inspect.signature(cls.__init__).parameters
-        kw = {}
-        if "torch_dtype" in params or any(p.kind == p.VAR_KEYWORD for p in params.values()):
-            kw["torch_dtype"] = self.dtype
-        self.model = cls(model_name_or_path=self.model_id, **kw)
-        try:
-            self.model.model.to(self.device)
-        except Exception:  # noqa: BLE001
-            pass
-        self.impl = "chính thức (Qwen3VLEmbedder)"
-
-    def _official(self, items):
-        out = self.model.process(items)
-        out = out.float().cpu().numpy() if hasattr(out, "cpu") else np.asarray(out, dtype=np.float32)
-        return out
-
-    # --- cách 2: tự cài đặt theo thẻ mô hình
-    def _load_own(self):
-        from transformers import AutoModel, AutoProcessor
-
-        torch = self.torch
-        self.processor = AutoProcessor.from_pretrained(self.model_id)
-        self.processor.tokenizer.padding_side = "right"
-        self.net = AutoModel.from_pretrained(self.model_id, torch_dtype=self.dtype).to(self.device).eval()
-        self.impl = "tự cài đặt (chat template + token cuối + L2)"
-        self._torch = torch
-
-    def _own(self, items):
-        torch = self.torch
-        texts, images = [], []
-        for it in items:
-            content = []
-            if it.get("image") is not None:
-                content.append({"type": "image"})
-                images.append(it["image"])
-            if it.get("text"):
-                content.append({"type": "text", "text": it["text"]})
-            conv = [{"role": "system", "content": [{"type": "text", "text": it.get("instruction") or DOC_INSTRUCTION}]},
-                    {"role": "user", "content": content or [{"type": "text", "text": ""}]}]
-            texts.append(self.processor.apply_chat_template(conv, tokenize=False, add_generation_prompt=True))
-        enc = self.processor(text=texts, images=images or None, padding=True, return_tensors="pt").to(self.device)
-        with torch.no_grad():
-            h = self.net(**enc).last_hidden_state
-        last = enc["attention_mask"].sum(1) - 1
-        v = h[torch.arange(h.shape[0], device=h.device), last].float()
-        return torch.nn.functional.normalize(v, dim=-1).cpu().numpy()
-
-    # --- chung
-    def _run(self, items):
-        if self.impl.startswith("chính thức"):
-            try:
-                v = self._official(items)
-            except Exception as e:  # noqa: BLE001
-                print(f"\n[qwen] code chính thức lỗi khi chạy ({type(e).__name__}: {e}) -> chuyển sang bản tự cài đặt")
-                del self.model
-                self.torch.cuda.empty_cache()
-                self._load_own()
-                v = self._own(items)
-        else:
-            v = self._own(items)
-        v = np.asarray(v, dtype=np.float32)
-        if not np.isfinite(v).all():
-            raise FloatingPointError("vector có NaN/inf — chạy lại với --dtype fp32")
-        return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-8)
-
-    def encode_text(self, texts, batch: int = 16):
-        out = [self._run([{"text": t, "instruction": QUERY_INSTRUCTION} for t in texts[i:i + batch]])
-               for i in range(0, len(texts), batch)]
-        return np.concatenate(out) if out else np.zeros((0, 2048), np.float32)
-
-    def encode_images(self, images):
-        return self._run([{"image": im, "instruction": DOC_INSTRUCTION} for im in images])
 
 
 def load_image(path, max_side: int):
@@ -153,6 +34,36 @@ def load_image(path, max_side: int):
     return im
 
 
+def encode_text_file(emb, src: str, key: str, out: str):
+    """Mã hoá mọi câu trong src (.json: danh sách câu; .npz: file text cache của bộ đo) -> out (.npz, cùng định dạng
+    text cache): khoá `<key>` = câu lệnh gốc của Qwen, `<key>_scene` = câu lệnh nói rõ là tìm ảnh theo mô tả cảnh."""
+    if src.endswith(".npz"):
+        texts = [str(t) for t in np.load(src)[f"{KEY}__texts"]]
+    else:
+        texts = json.loads(Path(src).read_text(encoding="utf-8"))
+    try:
+        same = np.load(out)[f"{key}_scene__texts"].tolist() == texts and f"{key}__vecs" in np.load(out).files
+    except (OSError, KeyError, ValueError, EOFError, zipfile.BadZipFile):  # chưa có, hoặc ghi dở khi bị ngắt
+        same = False
+    if same:
+        print(f"[qwen] đã có vector của đúng {len(texts)} câu này: {out}", flush=True)
+        return
+    arr = {}
+    for k, ins in ((key, QUERY_INSTRUCTION), (f"{key}_scene", SCENE_INSTRUCTION)):
+        arr[f"{k}__texts"] = np.array(texts, dtype=str)
+        arr[f"{k}__vecs"] = emb.encode_text(texts, instruction=ins).astype(np.float32)
+    np.savez_compressed(out, **arr)
+    print(f"[qwen] {len(texts)} câu x {len(arr) // 2} câu lệnh -> {out}", flush=True)
+
+
+def encode_doc_file(emb, src: str, out: str):
+    """Mã hoá VĂN BẢN tài liệu (mô tả ảnh do VLM viết): src = .json {mã ảnh: mô tả} -> out .npz gồm ids, vecs."""
+    docs = json.loads(Path(src).read_text(encoding="utf-8"))
+    v = emb.encode_text(list(docs.values()), instruction=DOC_INSTRUCTION)
+    np.savez_compressed(out, ids=np.array(list(docs), dtype=str), vecs=v.astype(np.float16))
+    print(f"[qwen] {len(docs)} mô tả -> {out}", flush=True)
+
+
 def main():
     from src.config import load_config
 
@@ -161,9 +72,18 @@ def main():
     ap.add_argument("--repo", default=None, help="thư mục git clone của QwenLM/Qwen3-VL-Embedding (tuỳ chọn)")
     ap.add_argument("--model", default=MODEL_ID)
     ap.add_argument("--dtype", default="auto", choices=["auto", "fp16", "bf16", "fp32"])
+    ap.add_argument("--quant", default="", choices=["", "4bit"], help="4bit: nạp bản 8B trên GPU 16 GB")
+    ap.add_argument("--key", default=KEY, help="thư mục con trong index/emb (vd qwen3vl8b)")
+    ap.add_argument("--texts", default=None, help="mã hoá thêm các câu trong file này (.json hoặc text cache .npz)")
+    ap.add_argument("--text-out", default=None, help="file .npz ghi vector câu (đi với --texts)")
+    ap.add_argument("--docs", default=None, help=".json {mã ảnh: mô tả} cần mã hoá như tài liệu (đi với --doc-out)")
+    ap.add_argument("--doc-out", default=None)
+    ap.add_argument("--only-texts", action="store_true", help="chỉ mã hoá câu / mô tả, không nhúng ảnh")
     ap.add_argument("--max-side", type=int, default=960)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--part-size", type=int, default=512, help="lưu mỗi bao nhiêu ảnh (chạy tiếp khi bị ngắt)")
+    ap.add_argument("--parts", default="", help="chỉ làm các phần này, vd 4-9 (chia việc cho nhiều máy)")
+    ap.add_argument("--ref", default="", help=".npy vector của vài ảnh ĐẦU TIÊN do máy khác tạo: lệch nhiều thì dừng (không gộp được)")
     args = ap.parse_args()
 
     import pandas as pd
@@ -171,23 +91,41 @@ def main():
     cfg = load_config(args.config)
     index_dir = Path(cfg["index_dir"])
     meta = pd.read_csv(index_dir / "meta.csv", dtype={"video": str, "batch": str, "stem": str})
-    out = index_dir / "emb" / KEY
-    out.mkdir(parents=True, exist_ok=True)
+    out = index_dir / "emb" / args.key
     paths = [str(Path(cfg["data_root"]) / p) for p in meta.relpath]
+    if args.only_texts:  # chỉ cần câu -> không đòi có ảnh, không đụng thư mục index
+        if not (args.texts and args.text_out) and not (args.docs and args.doc_out):
+            sys.exit("--only-texts cần đi với --texts/--text-out hoặc --docs/--doc-out")
+        emb = QwenEmbedder(args.repo, args.model, args.dtype, args.quant)
+        if args.texts:
+            encode_text_file(emb, args.texts, args.key, args.text_out)
+        if args.docs:
+            encode_doc_file(emb, args.docs, args.doc_out)
+        return
+    out.mkdir(parents=True, exist_ok=True)
     missing = [p for p in paths if not Path(p).exists()]
     if missing:
         sys.exit(f"thiếu {len(missing)} ảnh (vd {missing[0]}) — kiểm tra data_root / đã giải nén đủ Batch1-3 chưa")
 
-    emb = QwenEmbedder(args.repo, args.model, args.dtype)
+    emb = QwenEmbedder(args.repo, args.model, args.dtype, args.quant)
     # kiểm tra nhanh: câu mô tả phải gần ảnh hơn câu vô nghĩa
     probe = emb.encode_images([load_image(paths[0], args.max_side)])
     t = emb.encode_text(["a photo of a room", "zzzz qqqq"])
     print(f"[qwen] chiều vector {probe.shape[1]}; cos(ảnh, 'a photo of a room') {float(probe[0] @ t[0]):.3f} "
           f"> cos(ảnh, chuỗi vô nghĩa) {float(probe[0] @ t[1]):.3f} ?")
+    if args.ref:
+        ref = np.load(args.ref).astype(np.float32)
+        v = emb.encode_images([load_image(p, args.max_side) for p in paths[:len(ref)]])
+        cos = (v * ref).sum(1) / np.linalg.norm(ref, axis=1)
+        print(f"[qwen] so với máy khác trên {len(ref)} ảnh mẫu: cos nhỏ nhất {cos.min():.4f}", flush=True)
+        if cos.min() < 0.97:
+            sys.exit("[qwen] vector lệch so với phần đã có -> không gộp được, dừng để kiểm tra")
+    if args.texts:
+        encode_text_file(emb, args.texts, args.key, args.text_out)
     # phần đã lưu từ lần chạy trước phải cùng cách nạp + cùng cỡ ảnh, không thì làm lại từ đầu
     tag = out / "progress.json"
     now = {"impl": emb.impl, "max_side": args.max_side, "model": args.model, "part_size": args.part_size,
-           "dtype": str(emb.dtype).replace("torch.", "")}
+           "dtype": str(emb.dtype).replace("torch.", ""), **({"quant": args.quant} if args.quant else {})}
     if tag.exists() and json.loads(tag.read_text()) != now:
         print(f"[qwen] phần đã lưu được tạo khác cách ({tag.read_text()}) -> xoá, làm lại")
         for p in out.glob("part_*.npy"):
@@ -196,26 +134,38 @@ def main():
 
     t0, done = time.time(), 0
     n_parts = (len(paths) + args.part_size - 1) // args.part_size
-    for pi in range(n_parts):
-        f = out / f"part_{pi:04d}.npy"
-        lo, hi = pi * args.part_size, min(len(paths), (pi + 1) * args.part_size)
-        if f.exists() and np.load(f, mmap_mode="r").shape[0] == hi - lo:
-            continue
+    span = {pi: (pi * args.part_size, min(len(paths), (pi + 1) * args.part_size)) for pi in range(n_parts)}
+
+    def ready(pi):
+        try:
+            return np.load(out / f"part_{pi:04d}.npy", mmap_mode="r").shape[0] == span[pi][1] - span[pi][0]
+        except (OSError, ValueError, EOFError):  # chưa có, hoặc ghi dở khi bị ngắt
+            return False
+
+    first, _, last = args.parts.partition("-")
+    todo = range(int(first), min(n_parts, int(last or first) + 1)) if args.parts else range(n_parts)
+    todo = [pi for pi in todo if not ready(pi)]
+    total = sum(span[pi][1] - span[pi][0] for pi in todo)
+    print(f"[qwen] cần mã hoá {total} ảnh ({len(todo)} phần)", flush=True)
+    for pi in todo:
+        f, (lo, hi) = out / f"part_{pi:04d}.npy", span[pi]
         vecs = []
         for i in range(lo, hi, args.batch_size):
             ims = [load_image(p, args.max_side) for p in paths[i:min(hi, i + args.batch_size)]]
             vecs.append(emb.encode_images(ims))
             done += len(ims)
-            if done % 200 < len(ims) or i + len(ims) >= len(paths):
+            if done % 200 < len(ims) or done >= total:
                 rate = done / (time.time() - t0)
-                left = (len(paths) - i - len(ims)) / rate / 60
-                print(f"[qwen] {i + len(ims)}/{len(paths)} ảnh | {rate:.1f} ảnh/s | còn ~{left:.0f} phút", flush=True)
+                print(f"[qwen] {done}/{total} ảnh | {rate:.1f} ảnh/s | còn ~{(total - done) / rate / 60:.0f} phút", flush=True)
         np.save(f, np.concatenate(vecs).astype(np.float16))
     if emb.impl != now["impl"]:
         for p in out.glob("part_*.npy"):
             p.unlink()
         tag.unlink()
         sys.exit("[qwen] cách nạp mô hình đổi giữa chừng -> đã xoá các phần, chạy lại cell này")
+    if not all(ready(pi) for pi in range(n_parts)):
+        print(f"[qwen] xong {len(todo)} phần được giao ({time.time() - t0:.0f} s); chỉ mục chưa đủ {n_parts} phần nên chưa ghi info.json")
+        return
     (out / "info.json").write_text(json.dumps({"arch": args.model, "pretrained": "hf", "max_side": args.max_side,
                                                "impl": emb.impl, "n": len(paths)}, ensure_ascii=False))
     print(f"[qwen] xong: {out} ({len(paths)} ảnh, {time.time() - t0:.0f} s)")

@@ -2,7 +2,7 @@
 
 Ý tưởng giống các hệ lifelog / AI Challenge dùng "bộ lọc metadata": đọc từ câu tiếng Việt những ràng buộc rõ ràng
 (bao nhiêu nữ / nam, ai mặc áo màu gì, có vật gì) rồi so với nhãn máy đã gắn cho mọi ảnh (YOLO: người + vật;
-zero-shot SigLIP2: giới tính, màu áo của từng người — bench/person_attrs.py; tuỳ chọn: nhãn VLM / YOLOE).
+zero-shot SigLIP2: giới tính, màu áo của từng người; tuỳ chọn: nhãn VLM / YOLOE).
 Mỗi ràng buộc là 1 điểm cộng MỀM (không loại ảnh), trọng số chọn trên bộ chỉnh tham số.
 
 Tách riêng khỏi CLIP vì: CLIP đọc tối đa 64 token, không đếm được, hay nhầm "áo xanh của người A" với
@@ -21,7 +21,7 @@ _NUM_RE = r"(\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)"
 MAN_W = r"(?:người đàn ông|đàn ông|chàng trai|anh chàng|thanh niên|anh|ông|nam|thầy|cậu)"
 WOMAN_W = r"(?:người phụ nữ|phụ nữ|cô gái|cô|chị|bà|nữ)"
 
-# màu áo tiếng Việt -> các lớp màu của bench/person_attrs.py (cụm dài đặt trước cụm ngắn)
+# màu áo tiếng Việt -> các lớp màu trong attrs_siglip2.npz (cụm dài đặt trước cụm ngắn)
 COLOR_VI = [
     ("xanh dương", ["blue", "navy blue", "light blue"]), ("xanh lam", ["blue", "navy blue", "light blue"]),
     ("xanh nước biển", ["blue", "navy blue"]), ("xanh da trời", ["light blue", "blue"]),
@@ -62,7 +62,7 @@ OBJ_VI = [
 ]
 ALONE_RE = r"(?:1 mình|một mình|không có ai|chỉ có 1 người|chỉ có một người)"
 
-# vật -> tên lớp của YOLOE prompt-free (~4.585 tên, bench/yoloe_tags.py -> index/people/yoloe_objects.csv): phủ được
+# vật -> tên lớp của YOLOE prompt-free (~4.585 tên, lưu ở index/people/yoloe_objects.csv): phủ được
 # vật NGOÀI COCO của đề thi (dứa, thớt, chảo, ấm trà, khăn, tạp dề, khay giấy bạc...). Cụm dài trước; cụm có danh sách
 # rỗng chỉ để "nuốt" chữ (vd "bàn trà" không phải gói trà). Không đưa "camera": ai cũng đeo camera trên đầu.
 _SINK = ["kitchen sink", "sink"]
@@ -298,8 +298,8 @@ class OpenObjectScorer:
 class RuleBoost:
     """Cộng điểm theo luật vào điểm tìm kiếm của app (config search.rule_weights, mặc định {} = tắt).
 
-    Dùng nhãn đã gắn sẵn trong index/people: attrs_siglip2.npz (giới tính, màu/hoạ tiết áo từng người — bench/person_attrs.py),
-    objects.csv (YOLO-COCO), yoloe_objects.csv (YOLOE từ vựng mở — bench/yoloe_tags.py). Thiếu file nào thì luật đó tắt.
+    Dùng nhãn đã gắn sẵn trong index/people: attrs_siglip2.npz (giới tính, màu/hoạ tiết áo từng người),
+    objects.csv (YOLO-COCO), yoloe_objects.csv (YOLOE từ vựng mở). Thiếu file nào thì luật đó tắt.
     """
 
     def __init__(self, index_dir, n_images: int, yoloe_conf: float = 0.15):

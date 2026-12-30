@@ -1,0 +1,135 @@
+# Colab T4, 29/12/2026 (giờ UTC). test = đề thi; hết hạn mức GPU trong bước emb8b.
+[09:07:27] === lan chay moi (dot 6) ===
+[09:07:27] BAT DAU chuanbi
+[09:08:07] XONG chuanbi (ma 0)
+5000 anh | ['_xong', 'emb', 'meta.csv', 'people', 'tiles'] ['dfn', 'qwen3vl', 'siglip2']
+[09:08:07] BAT DAU pip
+[09:08:32] XONG pip (ma 0)
+[09:08:32] BAT DAU comp
+[09:09:00] XONG comp (ma 0)
+[opus] 2 model                               dev 0.168 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+[opus] 2 model + qwen3vl                     dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+[09:09:00] BAT DAU pool
+[09:09:21] XONG pool (ma 0)
+[pool] 255 câu, trung bình 40.0 ảnh/câu, tổng 10200 cặp
+[09:09:21] BAT DAU rerank640
+[09:42:43] XONG rerank640 (ma 0)
+[rerank] 253/255 câu — 0.17 s/cặp
+[rerank] 254/255 câu — 0.17 s/cặp
+[rerank] 255/255 câu — 0.17 s/cặp
+[rerank] xong -> /content/drive/MyDrive/dres_do_gop/dot6/rerank40/rerank_scores_Qwen3-VL-Reranker-2B.json
+[09:42:43] BAT DAU rerank_do
+[09:43:00] XONG rerank_do (ma 0)
+
+=== ẢNH — trước rerank: dev 0.173 tune 0.670 test 0.394
+  câu vi: bỏ qua top-10, có ứng viên chưa được chấm điểm
+  câu vi: bỏ qua top-20, có ứng viên chưa được chấm điểm
+  câu vi: bỏ qua top-30, có ứng viên chưa được chấm điểm
+  câu vi: bỏ qua top-40, có ứng viên chưa được chấm điểm
+
+=== SỰ KIỆN — trước rerank: dev 0.216 tune 0.797 test 0.470
+  câu vi     top-40  β=0.8  dev 0.304 tune 0.740 test 0.465
+  câu vi     top-40  β=0.7  dev 0.296 tune 0.745 test 0.461
+  câu vi     top-20  β=0.8  dev 0.286 tune 0.760 test 0.443
+  câu vi     top-20  β=0.7  dev 0.279 tune 0.771 test 0.458
+  câu vi     top-30  β=0.8  dev 0.290 tune 0.748 test 0.466
+  câu vi     top-30  β=0.7  dev 0.285 tune 0.751 test 0.469
+  chọn trên dev+tune -> chênh trên dev: +0.088 (90%: +0.051 … +0.127)
+  chọn trên dev+tune -> chênh trên test: -0.005 (90%: -0.070 … +0.059)
+  cấu hình đang dùng (top-20, β=0.6): dev 0.288 tune 0.838 test 0.497
+  top-40 β=0.8 so với cấu hình đang dùng, trên dev: +0.016 (90%: -0.017 … +0.051)
+  top-40 β=0.8 so với cấu hình đang dùng, trên test: -0.032 (90%: -0.086 … +0.018)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ cấu hình đang dùng
+[09:43:00] BAT DAU clip_pe_g
+[10:08:00] XONG clip_pe_g (ma 0)
+[pe_g] PE-Core-bigG-14-448: 2.42 tỷ tham số, torch.float32, nạp 70 s
+[pe_g] phần 0: 1250 ảnh, 0.277 s/ảnh
+[pe_g] phần 1: 1250 ảnh, 0.276 s/ảnh
+[pe_g] phần 2: 1250 ảnh, 0.276 s/ảnh
+[pe_g] phần 3: 1250 ảnh, 0.277 s/ảnh
+=== bản dịch opus
+riêng siglip2                                dev 0.112 (R1 0.07 R10 0.21 R30 0.33 R100 0.53) | tune 0.461 (R1 0.38 R10 0.67 R30 0.71 R100 0.83) | test 0.250 (R1 0.22 R10 0.31 R30 0.40 R100 0.56)
+riêng dfn                                    dev 0.066 (R1 0.01 R10 0.17 R30 0.31 R100 0.50) | tune 0.446 (R1 0.38 R10 0.58 R30 0.71 R100 0.79) | test 0.214 (R1 0.19 R10 0.26 R30 0.31 R100 0.43)
+riêng qwen3vl                                dev 0.108 (R1 0.04 R10 0.21 R30 0.36 R100 0.58) | tune 0.539 (R1 0.46 R10 0.67 R30 0.88 R100 0.92) | test 0.255 (R1 0.19 R10 0.41 R30 0.50 R100 0.62)
+bộ 2 model hiện tại                          dev 0.169 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+bộ 3 model hiện tại                          dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+riêng pe_g                                   dev 0.098 (R1 0.04 R10 0.22 R30 0.33 R100 0.50) | tune 0.454 (R1 0.38 R10 0.71 R30 0.83 R100 0.88) | test 0.321 (R1 0.26 R10 0.45 R30 0.52 R100 0.61)
+2 model + pe_g (thay qwen3vl)                dev 0.184 (R1 0.11 R10 0.28 R30 0.47 R100 0.67) | tune 0.606 (R1 0.46 R10 0.88 R30 0.92 R100 0.92) | test 0.366 (R1 0.30 R10 0.46 R30 0.57 R100 0.70) | sự kiện dev 0.247 tune 0.676 test 0.412
+3 model + pe_g                               dev 0.186 (R1 0.12 R10 0.31 R30 0.42 R100 0.70) | tune 0.612 (R1 0.50 R10 0.83 R30 0.92 R100 0.96) | test 0.402 (R1 0.35 R10 0.45 R30 0.56 R100 0.71) | sự kiện dev 0.229 tune 0.687 test 0.460
+3 model, pe_g thay siglip2                   dev 0.190 (R1 0.13 R10 0.30 R30 0.44 R100 0.69) | tune 0.596 (R1 0.50 R10 0.79 R30 0.92 R100 1.00) | test 0.375 (R1 0.33 R10 0.47 R30 0.52 R100 0.71) | sự kiện dev 0.237 tune 0.661 test 0.433
+3 model, pe_g thay dfn                       dev 0.188 (R1 0.13 R10 0.28 R30 0.44 R100 0.70) | tune 0.588 (R1 0.46 R10 0.83 R30 0.92 R100 1.00) | test 0.409 (R1 0.36 R10 0.50 R30 0.60 R100 0.79) | sự kiện dev 0.228 tune 0.667 test 0.466
+  2 model + pe_g (thay qwen3vl) so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên dev: +0.031 (90%: -0.017 … +0.082)
+  2 model + pe_g (thay qwen3vl) so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên test: -0.058 (90%: -0.117 … -0.003)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ bộ 3 model hiện tại (mức sự kiện, chưa tính reranker)
+[10:08:00] BAT DAU clip_mc2_g
+[10:24:26] XONG clip_mc2_g (ma 0)
+[mc2_g] ViT-bigG-14-worldwide-378: 3.63 tỷ tham số, torch.float16, nạp 63 s
+[mc2_g] phần 0: 1250 ảnh, 0.177 s/ảnh
+[mc2_g] phần 1: 1250 ảnh, 0.175 s/ảnh
+[mc2_g] phần 2: 1250 ảnh, 0.176 s/ảnh
+[mc2_g] phần 3: 1250 ảnh, 0.175 s/ảnh
+=== bản dịch opus
+riêng siglip2                                dev 0.112 (R1 0.07 R10 0.21 R30 0.33 R100 0.53) | tune 0.461 (R1 0.38 R10 0.67 R30 0.71 R100 0.83) | test 0.250 (R1 0.22 R10 0.31 R30 0.40 R100 0.56)
+riêng dfn                                    dev 0.066 (R1 0.01 R10 0.17 R30 0.31 R100 0.50) | tune 0.446 (R1 0.38 R10 0.58 R30 0.71 R100 0.79) | test 0.214 (R1 0.19 R10 0.26 R30 0.31 R100 0.43)
+riêng qwen3vl                                dev 0.108 (R1 0.04 R10 0.21 R30 0.36 R100 0.58) | tune 0.539 (R1 0.46 R10 0.67 R30 0.88 R100 0.92) | test 0.255 (R1 0.19 R10 0.41 R30 0.50 R100 0.62)
+bộ 2 model hiện tại                          dev 0.169 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+bộ 3 model hiện tại                          dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+riêng mc2_g                                  dev 0.076 (R1 0.02 R10 0.18 R30 0.33 R100 0.53) | tune 0.497 (R1 0.38 R10 0.67 R30 0.75 R100 0.92) | test 0.294 (R1 0.24 R10 0.40 R30 0.46 R100 0.58)
+2 model + mc2_g (thay qwen3vl)               dev 0.162 (R1 0.11 R10 0.30 R30 0.41 R100 0.64) | tune 0.665 (R1 0.58 R10 0.88 R30 0.88 R100 0.92) | test 0.349 (R1 0.31 R10 0.39 R30 0.51 R100 0.69) | sự kiện dev 0.208 tune 0.728 test 0.413
+3 model + mc2_g                              dev 0.179 (R1 0.12 R10 0.30 R30 0.41 R100 0.69) | tune 0.667 (R1 0.58 R10 0.88 R30 0.88 R100 0.92) | test 0.361 (R1 0.30 R10 0.45 R30 0.53 R100 0.74) | sự kiện dev 0.218 tune 0.707 test 0.422
+3 model, mc2_g thay siglip2                  dev 0.198 (R1 0.15 R10 0.29 R30 0.41 R100 0.70) | tune 0.616 (R1 0.46 R10 0.88 R30 0.92 R100 0.96) | test 0.380 (R1 0.33 R10 0.46 R30 0.53 R100 0.67) | sự kiện dev 0.234 tune 0.676 test 0.440
+3 model, mc2_g thay dfn                      dev 0.170 (R1 0.11 R10 0.30 R30 0.42 R100 0.67) | tune 0.614 (R1 0.50 R10 0.83 R30 0.92 R100 0.92) | test 0.408 (R1 0.38 R10 0.48 R30 0.55 R100 0.80) | sự kiện dev 0.210 tune 0.665 test 0.480
+  2 model + mc2_g (thay qwen3vl) so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên dev: -0.008 (90%: -0.030 … +0.013)
+  2 model + mc2_g (thay qwen3vl) so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên test: -0.056 (90%: -0.115 … -0.000)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ bộ 3 model hiện tại (mức sự kiện, chưa tính reranker)
+[10:24:26] BAT DAU clip_siglip2_g
+[10:33:20] XONG clip_siglip2_g (ma 0)
+[siglip2_g] ViT-gopt-16-SigLIP2-384: 1.87 tỷ tham số, torch.float32, nạp 33 s
+[siglip2_g] phần 0: 1250 ảnh, 0.095 s/ảnh
+[siglip2_g] phần 1: 1250 ảnh, 0.093 s/ảnh
+[siglip2_g] phần 2: 1250 ảnh, 0.094 s/ảnh
+[siglip2_g] phần 3: 1250 ảnh, 0.094 s/ảnh
+=== bản dịch opus
+riêng siglip2                                dev 0.112 (R1 0.07 R10 0.21 R30 0.33 R100 0.53) | tune 0.461 (R1 0.38 R10 0.67 R30 0.71 R100 0.83) | test 0.250 (R1 0.22 R10 0.31 R30 0.40 R100 0.56)
+riêng dfn                                    dev 0.066 (R1 0.01 R10 0.17 R30 0.31 R100 0.50) | tune 0.446 (R1 0.38 R10 0.58 R30 0.71 R100 0.79) | test 0.214 (R1 0.19 R10 0.26 R30 0.31 R100 0.43)
+riêng qwen3vl                                dev 0.108 (R1 0.04 R10 0.21 R30 0.36 R100 0.58) | tune 0.539 (R1 0.46 R10 0.67 R30 0.88 R100 0.92) | test 0.255 (R1 0.19 R10 0.41 R30 0.50 R100 0.62)
+bộ 2 model hiện tại                          dev 0.169 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+bộ 3 model hiện tại                          dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+riêng siglip2_g                              dev 0.132 (R1 0.07 R10 0.25 R30 0.41 R100 0.59) | tune 0.496 (R1 0.38 R10 0.75 R30 0.79 R100 0.96) | test 0.200 (R1 0.17 R10 0.25 R30 0.34 R100 0.46)
+2 model + siglip2_g (thay qwen3vl)           dev 0.167 (R1 0.10 R10 0.33 R30 0.44 R100 0.62) | tune 0.623 (R1 0.54 R10 0.83 R30 0.88 R100 0.92) | test 0.342 (R1 0.29 R10 0.41 R30 0.49 R100 0.61) | sự kiện dev 0.211 tune 0.709 test 0.417
+3 model + siglip2_g                          dev 0.177 (R1 0.11 R10 0.30 R30 0.45 R100 0.67) | tune 0.685 (R1 0.58 R10 0.83 R30 0.92 R100 1.00) | test 0.372 (R1 0.31 R10 0.46 R30 0.52 R100 0.62) | sự kiện dev 0.219 tune 0.782 test 0.455
+3 model, siglip2_g thay siglip2              dev 0.179 (R1 0.11 R10 0.30 R30 0.47 R100 0.70) | tune 0.626 (R1 0.50 R10 0.83 R30 0.92 R100 1.00) | test 0.356 (R1 0.30 R10 0.46 R30 0.53 R100 0.64) | sự kiện dev 0.221 tune 0.720 test 0.433
+3 model, siglip2_g thay dfn                  dev 0.185 (R1 0.13 R10 0.33 R30 0.47 R100 0.68) | tune 0.657 (R1 0.54 R10 0.88 R30 0.88 R100 1.00) | test 0.392 (R1 0.35 R10 0.45 R30 0.53 R100 0.69) | sự kiện dev 0.223 tune 0.748 test 0.480
+  3 model + siglip2_g so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên dev: +0.002 (90%: -0.011 … +0.017)
+  3 model + siglip2_g so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên test: -0.015 (90%: -0.047 … +0.016)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ bộ 3 model hiện tại (mức sự kiện, chưa tính reranker)
+[10:33:20] BAT DAU clip_do
+[10:33:56] XONG clip_do (ma 0)
+=== bản dịch opus
+riêng siglip2                                dev 0.112 (R1 0.07 R10 0.21 R30 0.33 R100 0.53) | tune 0.461 (R1 0.38 R10 0.67 R30 0.71 R100 0.83) | test 0.250 (R1 0.22 R10 0.31 R30 0.40 R100 0.56)
+riêng dfn                                    dev 0.066 (R1 0.01 R10 0.17 R30 0.31 R100 0.50) | tune 0.446 (R1 0.38 R10 0.58 R30 0.71 R100 0.79) | test 0.214 (R1 0.19 R10 0.26 R30 0.31 R100 0.43)
+riêng qwen3vl                                dev 0.108 (R1 0.04 R10 0.21 R30 0.36 R100 0.58) | tune 0.539 (R1 0.46 R10 0.67 R30 0.88 R100 0.92) | test 0.255 (R1 0.19 R10 0.41 R30 0.50 R100 0.62)
+bộ 2 model hiện tại                          dev 0.169 (R1 0.11 R10 0.27 R30 0.42 R100 0.67) | tune 0.632 (R1 0.54 R10 0.79 R30 0.88 R100 0.92) | test 0.361 (R1 0.32 R10 0.43 R30 0.52 R100 0.67) | sự kiện dev 0.216 tune 0.725 test 0.421
+bộ 3 model hiện tại                          dev 0.173 (R1 0.10 R10 0.31 R30 0.43 R100 0.66) | tune 0.670 (R1 0.58 R10 0.83 R30 0.92 R100 0.96) | test 0.394 (R1 0.34 R10 0.48 R30 0.55 R100 0.66) | sự kiện dev 0.216 tune 0.797 test 0.470
+riêng pe_g                                   dev 0.098 (R1 0.04 R10 0.22 R30 0.33 R100 0.50) | tune 0.454 (R1 0.38 R10 0.71 R30 0.83 R100 0.88) | test 0.321 (R1 0.26 R10 0.45 R30 0.52 R100 0.61)
+2 model + pe_g (thay qwen3vl)                dev 0.184 (R1 0.11 R10 0.28 R30 0.47 R100 0.67) | tune 0.606 (R1 0.46 R10 0.88 R30 0.92 R100 0.92) | test 0.366 (R1 0.30 R10 0.46 R30 0.57 R100 0.70) | sự kiện dev 0.247 tune 0.676 test 0.412
+3 model + pe_g                               dev 0.186 (R1 0.12 R10 0.31 R30 0.42 R100 0.70) | tune 0.612 (R1 0.50 R10 0.83 R30 0.92 R100 0.96) | test 0.402 (R1 0.35 R10 0.45 R30 0.56 R100 0.71) | sự kiện dev 0.229 tune 0.687 test 0.460
+3 model, pe_g thay siglip2                   dev 0.190 (R1 0.13 R10 0.30 R30 0.44 R100 0.69) | tune 0.596 (R1 0.50 R10 0.79 R30 0.92 R100 1.00) | test 0.375 (R1 0.33 R10 0.47 R30 0.52 R100 0.71) | sự kiện dev 0.237 tune 0.661 test 0.433
+3 model, pe_g thay dfn                       dev 0.188 (R1 0.13 R10 0.28 R30 0.44 R100 0.70) | tune 0.588 (R1 0.46 R10 0.83 R30 0.92 R100 1.00) | test 0.409 (R1 0.36 R10 0.50 R30 0.60 R100 0.79) | sự kiện dev 0.228 tune 0.667 test 0.466
+riêng mc2_g                                  dev 0.076 (R1 0.02 R10 0.18 R30 0.33 R100 0.53) | tune 0.497 (R1 0.38 R10 0.67 R30 0.75 R100 0.92) | test 0.294 (R1 0.24 R10 0.40 R30 0.46 R100 0.58)
+2 model + mc2_g (thay qwen3vl)               dev 0.162 (R1 0.11 R10 0.30 R30 0.41 R100 0.64) | tune 0.665 (R1 0.58 R10 0.88 R30 0.88 R100 0.92) | test 0.349 (R1 0.31 R10 0.39 R30 0.51 R100 0.69) | sự kiện dev 0.208 tune 0.728 test 0.413
+3 model + mc2_g                              dev 0.179 (R1 0.12 R10 0.30 R30 0.41 R100 0.69) | tune 0.667 (R1 0.58 R10 0.88 R30 0.88 R100 0.92) | test 0.361 (R1 0.30 R10 0.45 R30 0.53 R100 0.74) | sự kiện dev 0.218 tune 0.707 test 0.422
+3 model, mc2_g thay siglip2                  dev 0.198 (R1 0.15 R10 0.29 R30 0.41 R100 0.70) | tune 0.616 (R1 0.46 R10 0.88 R30 0.92 R100 0.96) | test 0.380 (R1 0.33 R10 0.46 R30 0.53 R100 0.67) | sự kiện dev 0.234 tune 0.676 test 0.440
+3 model, mc2_g thay dfn                      dev 0.170 (R1 0.11 R10 0.30 R30 0.42 R100 0.67) | tune 0.614 (R1 0.50 R10 0.83 R30 0.92 R100 0.92) | test 0.408 (R1 0.38 R10 0.48 R30 0.55 R100 0.80) | sự kiện dev 0.210 tune 0.665 test 0.480
+riêng siglip2_g                              dev 0.132 (R1 0.07 R10 0.25 R30 0.41 R100 0.59) | tune 0.496 (R1 0.38 R10 0.75 R30 0.79 R100 0.96) | test 0.200 (R1 0.17 R10 0.25 R30 0.34 R100 0.46)
+2 model + siglip2_g (thay qwen3vl)           dev 0.167 (R1 0.10 R10 0.33 R30 0.44 R100 0.62) | tune 0.623 (R1 0.54 R10 0.83 R30 0.88 R100 0.92) | test 0.342 (R1 0.29 R10 0.41 R30 0.49 R100 0.61) | sự kiện dev 0.211 tune 0.709 test 0.417
+3 model + siglip2_g                          dev 0.177 (R1 0.11 R10 0.30 R30 0.45 R100 0.67) | tune 0.685 (R1 0.58 R10 0.83 R30 0.92 R100 1.00) | test 0.372 (R1 0.31 R10 0.46 R30 0.52 R100 0.62) | sự kiện dev 0.219 tune 0.782 test 0.455
+3 model, siglip2_g thay siglip2              dev 0.179 (R1 0.11 R10 0.30 R30 0.47 R100 0.70) | tune 0.626 (R1 0.50 R10 0.83 R30 0.92 R100 1.00) | test 0.356 (R1 0.30 R10 0.46 R30 0.53 R100 0.64) | sự kiện dev 0.221 tune 0.720 test 0.433
+3 model, siglip2_g thay dfn                  dev 0.185 (R1 0.13 R10 0.33 R30 0.47 R100 0.68) | tune 0.657 (R1 0.54 R10 0.88 R30 0.88 R100 1.00) | test 0.392 (R1 0.35 R10 0.45 R30 0.53 R100 0.69) | sự kiện dev 0.223 tune 0.748 test 0.480
+3 model + tất cả CLIP lớn                    dev 0.180 (R1 0.11 R10 0.30 R30 0.44 R100 0.69) | tune 0.652 (R1 0.54 R10 0.83 R30 0.92 R100 0.92) | test 0.358 (R1 0.30 R10 0.44 R30 0.56 R100 0.73) | sự kiện dev 0.225 tune 0.708 test 0.418
+CLIP lớn + qwen3vl, bỏ hẳn siglip2 + dfn     dev 0.173 (R1 0.10 R10 0.31 R30 0.44 R100 0.65) | tune 0.599 (R1 0.50 R10 0.75 R30 0.92 R100 0.96) | test 0.359 (R1 0.29 R10 0.45 R30 0.59 R100 0.73) | sự kiện dev 0.215 tune 0.622 test 0.422
+chỉ CLIP lớn                                 dev 0.178 (R1 0.12 R10 0.28 R30 0.43 R100 0.69) | tune 0.590 (R1 0.50 R10 0.71 R30 0.83 R100 0.92) | test 0.348 (R1 0.30 R10 0.42 R30 0.53 R100 0.69) | sự kiện dev 0.233 tune 0.617 test 0.390
+  3 model + siglip2_g so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên dev: +0.002 (90%: -0.011 … +0.017)
+  3 model + siglip2_g so với bộ 3 model hiện tại (mức sự kiện, chưa tính reranker), trên test: -0.015 (90%: -0.047 … +0.016)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ bộ 3 model hiện tại (mức sự kiện, chưa tính reranker)
+[10:33:58] BAT DAU emb8b

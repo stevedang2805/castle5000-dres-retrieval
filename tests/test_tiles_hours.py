@@ -135,8 +135,7 @@ def test_translate_glossary_and_bad_output():
 
 def test_repair_glossary_fixes_terms_the_offline_model_mangled():
     """Model offline (yếu) dịch hỏng cả từ tiếng Anh GLOSSARY đã chèn sẵn (vd 'toaster' -> 'carster') — khác Google,
-    vốn giữ nguyên. repair_glossary() thêm lại thuật ngữ đúng nếu không còn thấy trong bản dịch (docs/de_xuat_nang_cap.md
-    mục 2)."""
+    vốn giữ nguyên. repair_glossary() thêm lại thuật ngữ đúng nếu không còn thấy trong bản dịch."""
     from src.translate import apply_glossary, glossary_terms_used, repair_glossary
 
     src = apply_glossary("2 quả dứa trên bàn bếp, cắt quả đó")

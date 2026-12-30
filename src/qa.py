@@ -98,40 +98,39 @@ def aggregate(answers: list[str]) -> tuple[str, list[tuple[str, int]]]:
 
 # ------------------------------------------------- tách mô tả cảnh khỏi câu hỏi
 _LEAD = r"^(trong (cảnh|khung hình|ảnh)( mà| khi)?|khi|lúc|vào lúc|tại thời điểm)\s+"
-_TAIL = [
-    r"\s+(xuất hiện\s+)?(trong video\s+)?(vào\s+)?(lúc\s+)?(mấy giờ|giờ nào|khi nào|lúc nào)\b.*$",
-    r",?\s*(thì\s+)?(có\s+)?(bao nhiêu|mấy)\b.*$",
-    r"\s+(đang\s+)?(làm gì|mở cái gì|mở gì)\b.*$",
-    r"\s+(đang\s+)?(cầm|bưng|xách|mang|ôm|giữ|đưa)( \w+){0,3} (gì|cái gì|thứ gì|vật gì)\b.*$",
-    r"\s+(được\s+)?(đặt|để|treo|vắt)?\s*ở (đâu|chỗ nào|vị trí nào)\b.*$",
-    r"\s+(đang\s+)?(nấu|ăn|uống|làm) (món )?(gì|nào)\b.*$",
-    r"\s+có (gì|những gì)\b.*$",
-    r"\s+(có\s+)?(màu gì|màu nào)\b.*$",
-    r"\s+(có\s+)?(chữ gì|dòng chữ gì|ghi gì)\b.*$",
-    r"\s+(là\s+)?(của\s+)?(hãng|thương hiệu) nào\b.*$",
-    r"\s+là gì\b.*$",
-    r"\s+có\s+[^,]{1,40}\s+không\s*\??$",
-    r"\?+$",
+# Chỉ bỏ TỪ ĐỂ HỎI, giữ mọi chi tiết còn lại kể cả phần đứng SAU từ để hỏi. Bản cũ cắt từ chữ "bao nhiêu" tới hết câu nên đề thi
+# "Tổng cộng bao nhiêu lát bánh mì được nướng…" chỉ còn "Tổng cộng" (30/12, docs/nang_cap_dot4.md mục 3).
+_ASK = [
+    (r"\bhow many\b", ""),
+    (r"^((xin|cho)\s+)?hỏi\s*:?\s+((rằng|xem|là)\s+)?|\s*[,.;]\s*((xin|cho)\s+)?hỏi\b.*$", ""),
+    (r"\b(trong\s+)?(suốt\s+)?(cả|suốt)\s+(một\s+)?ngày(\s+hôm\s+(đó|ấy|nay))?\b|\btrong\s+ngày(\s+hôm\s+(đó|ấy))?\b|\bngày\s+hôm\s+(đó|ấy)\b", ""),
+    (r"\b(tổng\s+cộng|tổng\s+số|tất\s+cả)\b", ""),
+    (r"\b(xuất hiện\s+)?(trong video\s+)?(vào\s+)?(lúc\s+)?(mấy giờ|giờ nào|khi nào|lúc nào)\b", ""),
+    # "Khi người đàn ông X mở tủ lạnh, có bao nhiêu người trong bếp?": vế trước đã tả cảnh có người thì bỏ hẳn vế hỏi
+    (r"^(.*?\b(?:người|ông|bà|anh|chị|cô)\b.*?)\s*,?\s*\b(thì\s+)?(có\s+)?(bao nhiêu|mấy) người\s+(ở\s+)?trong\s+(bếp|khung hình|ảnh|cảnh)$", r"\1"),
+    (r",?\s*\b(thì\s+)?((có|là)\s+)?(bao nhiêu|mấy)\b", ""),
+    (r"\b(món|vật|cái|chiếc|thứ|đồ|loại)\s+(gì|nào)\b", r"\1"),
+    (r"\s*\b((có|là)\s+)?(màu\s+sắc|màu|dòng\s+chữ|chữ|của\s+hãng|hãng|thương\s+hiệu|nhãn\s+hiệu)\s+(gì|nào)\b", ""),
+    (r"\s*\b(được\s+)?(đặt|để|treo|vắt)?\s*ở\s+(đâu|chỗ nào|vị trí nào|nơi nào)\b", ""),
+    (r"\s*\b((đang\s+)?(làm|ghi|viết|hiển\s+thị)|là|có)?\s*(những\s+)?gì\b", ""),
+    (r"\s+có\s+([^,]{1,40}?)\s+không$", r" \1"),
+    (r"\s+(vật|cái|chiếc|thứ|đồ|loại|là)$", ""),
 ]
 
 
 def scene_query(question: str) -> str:
-    """Bỏ phần hỏi, giữ phần mô tả cảnh để đưa vào ô tìm ảnh. Heuristic: luôn xem lại trước khi bấm Tìm."""
-    q = re.sub(r"\s+", " ", nfc(question).strip())
-    if not q:
-        return ""
+    """Bỏ từ để hỏi, giữ phần mô tả cảnh để đưa vào ô tìm ảnh. Heuristic: luôn xem lại trước khi bấm Tìm."""
+    q = re.sub(r"\s+", " ", nfc(question)).strip(" ?.!")
     # "Buổi tối, khi X, ..." -> "buổi tối X, ..."
     q = re.sub(r"^(buổi (sáng|trưa|chiều|tối)),?\s*(khi|lúc)\s+", r"\1 ", q, flags=re.I)
     q = re.sub(_LEAD, "", q, flags=re.I)
-    q = re.sub(r"^ai\s+", "người ", q, flags=re.I)                      # "Ai đang rửa bát" -> "người đang rửa bát"
+    q = re.sub(r"^ai\s+(là\s+người\s+)?", "người ", q, flags=re.I)                      # "Ai đang rửa bát" -> "người đang rửa bát"
     q = re.sub(r"^mấy (ông|anh|chú|bác)( này| đó| kia)?", r"những người đàn ông", q, flags=re.I)
     q = re.sub(r"^mấy (bà|chị|cô)( này| đó| kia)?", r"những người phụ nữ", q, flags=re.I)
-    orig = q
-    for pat in _TAIL:
-        q = re.sub(pat, "", q, flags=re.I).strip(" ,")
-    if not q:  # "Có bao nhiêu chiếc đèn ...?" -> "chiếc đèn ..."
-        q = re.sub(r"^(có\s+)?(bao nhiêu|mấy)\s+", "", orig, flags=re.I)
-    return q.strip(" ,?")
+    for pat, rep in _ASK:
+        q = re.sub(pat, rep, q, flags=re.I)
+    q = re.sub(r"\s+", " ", re.sub(r"\s+([,.;)])", r"\1", q)).strip(" ,.;?")
+    return q or re.sub(r"\s+", " ", nfc(question)).strip(" ?.!")  # câu chỉ toàn từ để hỏi -> giữ nguyên, đừng để ô tìm trống
 
 
 def people_attr(question: str) -> str:

@@ -1,0 +1,25 @@
+MRR mức sự kiện: dev | tune | test   (chênh so với D và khoảng 90%)
+D: 2B 896 px, xác suất (đang dùng)   0.288 | 0.838 | 0.497   
+a. 2B 1280 px, xác suất  (CHÍNH)     0.262 | 0.778 | 0.482   dev -0.026 [-0.051; -0.003]  test -0.015 [-0.039; +0.006]
+                                     -> chưa hơn rõ trên cả hai bộ: giữ cấu hình D
+   2B 1280 px, logit                 0.272 | 0.757 | 0.481   dev -0.016 [-0.039; +0.006]  test -0.015 [-0.039; +0.006]
+   2B 896 + 1280, logit              0.295 | 0.815 | 0.496   dev +0.007 [-0.007; +0.022]  test -0.001 [-0.019; +0.015]
+b. 8B không nén, logit    (CHÍNH)    0.251 | 0.781 | 0.506   dev -0.037 [-0.067; -0.009]  test +0.010 [-0.030; +0.050]
+                                     -> chưa hơn rõ trên cả hai bộ: giữ cấu hình D
+   8B không nén, xác suất            0.243 | 0.801 | 0.510   dev -0.045 [-0.076; -0.017]  test +0.014 [-0.031; +0.057]
+   8B nén 4-bit, logit (đã đo)       0.258 | 0.808 | 0.510   dev -0.030 [-0.062; +0.000]  test +0.014 [-0.026; +0.053]
+   2B 896 + 8B không nén, logit      0.289 | 0.786 | 0.499   dev +0.001 [-0.015; +0.016]  test +0.002 [-0.024; +0.026]
+   2B 1280 + 8B không nén, logit     0.272 | 0.828 | 0.510   dev -0.017 [-0.041; +0.007]  test +0.013 [-0.007; +0.033]
+c. 2B 896 + Qwen3.5-9B    (CHÍNH)    0.301 | 0.842 | 0.491   dev +0.013 [-0.011; +0.037]  test -0.005 [-0.041; +0.023]
+                                     -> chưa hơn rõ trên cả hai bộ: giữ cấu hình D
+   chỉ Qwen3.5-9B, logit             0.308 | 0.810 | 0.488   dev +0.020 [-0.017; +0.057]  test -0.008 [-0.058; +0.042]
+   2B 1280 + Qwen3.5-9B, logit       0.299 | 0.842 | 0.496   dev +0.011 [-0.015; +0.038]  test -0.001 [-0.044; +0.041]
+
+[thich_nghi] 3579 câu từ 1193 ảnh (870 câu bỏ vì sát đáp án) | trước khi học: MRR 0.171, R@20 0.40 | 5 s
+5 trọng số học được (SigLIP2, DFN, Qwen, ô SigLIP2, ô DFN): [0.52 0.1  1.72 0.99 0.67]
+trước                       dev MRR 0.216 R@5 0.27 R@20 0.50 | tune MRR 0.797 R@5 0.96 R@20 0.96 | test MRR 0.470 R@5 0.55 R@20 0.66
+có lớp thích nghi (CHÍNH)   dev MRR 0.231 R@5 0.36 R@20 0.55 | tune MRR 0.784 R@5 0.92 R@20 0.96 | test MRR 0.430 R@5 0.52 R@20 0.64
+chỉ đổi 5 trọng số (phụ)    dev MRR 0.188 R@5 0.27 R@20 0.51 | tune MRR 0.726 R@5 0.88 R@20 1.00 | test MRR 0.463 R@5 0.53 R@20 0.72
+  lớp thích nghi so với điểm gộp hiện tại, trên dev: +0.015 (90%: -0.026 … +0.056)
+  lớp thích nghi so với điểm gộp hiện tại, trên test: -0.040 (90%: -0.110 … +0.029)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ điểm gộp hiện tại

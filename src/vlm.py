@@ -11,6 +11,8 @@ import threading
 
 from PIL import Image
 
+from . import gpu
+
 PROMPT_VI = ("Trả lời câu hỏi dựa trên (các) ảnh camera trong bếp. Chỉ ghi đáp án ngắn nhất có thể "
              "(một con số, một màu, hoặc vài từ), không giải thích.\nCâu hỏi: {q}")
 PROMPT_PERSON_VI = ("Ảnh là vùng cắt từ camera bếp. Chỉ xét người được khoanh khung ĐỎ.\n"
@@ -55,12 +57,20 @@ class VLMAssistant:
         self.name = cfg.get("model", "Qwen/Qwen2.5-VL-3B-Instruct")
         self.max_pixels = int(cfg.get("max_pixels", 1024 * 28 * 28))
         self.max_new_tokens = int(cfg.get("max_new_tokens", 48))
+        self.quant = cfg.get("quant") or ""  # "4bit": nén NF4 phần chữ, để bản 8-9B vừa T4
+        self.dtype = cfg.get("dtype") or "auto"  # auto | fp16 | bf16
+        self.vram_gb = float(cfg.get("vram_gb") or 8.5)  # bản 3B ở fp16: ~7,5 GB + phần chạy
         self.model = self.processor = None
-        self.lock = threading.Lock()
+        self.lock = gpu.LOCK  # chung với reranker: T4 không chứa nổi cả hai, model nào cần thì model kia nhường (src/gpu.py)
+        self.busy = threading.RLock()
+
+    def unload(self):
+        self.model = self.processor = None
 
     def load(self):
         if self.model is not None:
             return
+        gpu.make_room(self, self.vram_gb)
         import torch
         from transformers import AutoProcessor
 
@@ -68,14 +78,21 @@ class VLMAssistant:
             from transformers import AutoModelForImageTextToText as AutoVLM
         except ImportError:  # transformers cũ
             from transformers import AutoModelForVision2Seq as AutoVLM
-        if torch.cuda.is_available():
-            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-            kw = {"device_map": "cuda"}
-        else:
-            dtype, kw = torch.float32, {}
+        from .qwen_vl import nf4, pick_dtype
+
+        # không hỏi torch.cuda.is_bf16_supported(): trên T4 hàm đó trả True vì PyTorch giả lập được bf16, nhưng chạy rất chậm
+        dtype = {"fp16": torch.float16, "bf16": torch.bfloat16}.get(self.dtype) or pick_dtype(torch)
+        kw = {"device_map": "cuda"} if torch.cuda.is_available() else {}
+        if self.quant == "4bit":
+            kw = nf4(dtype, ("visual", "model.visual", "lm_head"))
         self.processor = AutoProcessor.from_pretrained(self.name, max_pixels=self.max_pixels)
         self.model = AutoVLM.from_pretrained(self.name, torch_dtype=dtype, **kw).eval()
-        print(f"[vlm] đã tải {self.name} ({dtype})")
+        gpu.loaded(self)
+        print(f"[vlm] đã tải {self.name} ({dtype}{', nén 4-bit' if self.quant else ''})")
+
+    def _prompt(self, messages) -> str:
+        # Qwen3.5 trở đi có chế độ suy nghĩ dài trước khi trả lời: tắt, vì chỉ cần đáp án ngắn. Model không có chế độ này bỏ qua tham số
+        return self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
 
     def _yes_no_ids(self):
         tok = self.processor.tokenizer
@@ -103,7 +120,7 @@ class VLMAssistant:
                 prompt = (f"Does this image match EVERY detail of this description?\nDescription: {description}\n"
                           f"Answer only Yes or No.")
             messages = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}]
-            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            text = self._prompt(messages)
             for p in image_paths:
                 im = Image.open(p).convert("RGB")
                 im.thumbnail((side, side))
@@ -134,7 +151,7 @@ class VLMAssistant:
             prompt = (PROMPT_VI if _is_vietnamese(question) else PROMPT_EN).format(q=question)
             content = [{"type": "image"} for _ in imgs] + [{"type": "text", "text": prompt}]
             messages = [{"role": "user", "content": content}]
-            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            text = self._prompt(messages)
             inputs = self.processor(text=[text], images=imgs, return_tensors="pt").to(self.model.device)
             try:
                 with torch.no_grad():
@@ -159,7 +176,7 @@ class VLMAssistant:
             tpl = PROMPT_PERSON_VI if _is_vietnamese(question) else PROMPT_PERSON_EN
             messages = [{"role": "user", "content": [{"type": "image"},
                                                      {"type": "text", "text": tpl.format(q=question)}]}]
-            text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            text = self._prompt(messages)
             with Image.open(image_path) as im:
                 im = im.convert("RGB")
                 for b in boxes:
@@ -171,3 +188,36 @@ class VLMAssistant:
                     a = self.processor.batch_decode(o[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
                     out.append(a.strip().strip(".").strip())
         return out
+
+
+def nen_san(model: str, ra: str) -> str:
+    """Nén 4-bit một lần rồi lưu ra đĩa. App bỏ model khỏi GPU mỗi khi reranker cần chỗ; nạp lại từ bản đã nén (~6 GB) nhanh hơn
+    nhiều so với đọc lại bản gốc (~19 GB) rồi nén lại. Đã có sẵn thì không làm gì."""
+    import shutil
+    from pathlib import Path
+
+    d = Path(ra)
+    if (d / "xong.txt").exists():
+        print(f"[vlm] đã có bản nén sẵn ở {d}")
+        return str(d)
+    v = VLMAssistant({"model": model, "quant": "4bit"})
+    v.load()
+    tam = d.with_name(d.name + "_tam")  # ghi vào thư mục tạm trước: bị ngắt giữa chừng thì không để lại bản dở mang tên thật
+    shutil.rmtree(tam, ignore_errors=True)
+    v.model.save_pretrained(tam)
+    v.processor.save_pretrained(tam)
+    (tam / "xong.txt").write_text(model, encoding="utf-8")
+    shutil.rmtree(d, ignore_errors=True)
+    tam.rename(d)
+    print(f"[vlm] đã lưu bản nén 4-bit của {model} vào {d} ({sum(f.stat().st_size for f in d.iterdir()) / 1e9:.1f} GB)")
+    return str(d)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Nén 4-bit sẵn model hỏi đáp (cell 3c)")
+    ap.add_argument("--nen", required=True, help="tên model trên Hugging Face")
+    ap.add_argument("--ra", required=True, help="thư mục lưu bản nén")
+    a = ap.parse_args()
+    nen_san(a.nen, a.ra)

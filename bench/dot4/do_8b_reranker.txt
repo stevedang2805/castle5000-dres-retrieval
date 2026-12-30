@@ -1,0 +1,17 @@
+[partial] đã chấm: dev 135/135 tune 24/24 test 96/96 -> đo trên: dev, tune, test
+
+=== SỰ KIỆN, top-20 — chỉ các bộ đã chấm đủ ===
+  trước rerank              dev 0.216 tune 0.797 test 0.470
+  đang dùng (β=0.6)         dev 0.288 tune 0.838 test 0.497
+  mới, trộn logit (chính)   dev 0.258 tune 0.808 test 0.510
+  mới, trộn xác suất (phụ)  dev 0.250 tune 0.812 test 0.502
+  mới, trộn logit (chính) − đang dùng, trên dev: -0.030 (90%: -0.062 … +0.000)
+  mới, trộn logit (chính) − đang dùng, trên tune: -0.030 (90%: -0.108 … +0.049)
+  mới, trộn logit (chính) − đang dùng, trên test: +0.014 (90%: -0.026 … +0.053)
+  mới, trộn xác suất (phụ) − đang dùng, trên dev: -0.038 (90%: -0.070 … -0.007)
+  mới, trộn xác suất (phụ) − đang dùng, trên tune: -0.026 (90%: -0.106 … +0.052)
+  mới, trộn xác suất (phụ) − đang dùng, trên test: +0.005 (90%: -0.040 … +0.050)
+  tham khảo, quét β của bản mới (logit): β=0.4 dev 0.231 tune 0.786 test 0.497 | β=0.5 dev 0.242 tune 0.807 test 0.509 | β=0.7 dev 0.268 tune 0.784 test 0.503 | β=0.8 dev 0.281 tune 0.800 test 0.498 | β=1.0 dev 0.260 tune 0.767 test 0.474
+  mới, trộn logit (chính) so với cấu hình đang dùng, trên dev: -0.030 (90%: -0.062 … +0.000)
+  mới, trộn logit (chính) so với cấu hình đang dùng, trên test: +0.014 (90%: -0.026 … +0.053)
+  KẾT LUẬN: chưa hơn rõ trên cả dev lẫn đề thi -> giữ cấu hình đang dùng
