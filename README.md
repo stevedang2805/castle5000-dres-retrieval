@@ -114,6 +114,9 @@ Notebook `colab_verify.ipynb` chạy `ablation.py`, `verify_ui.py` và `qwen_tes
 python app.py            # mở http://127.0.0.1:7860   (trên Colab: python app.py --share)
 ```
 
+Không có GPU thì tab KIS vẫn tìm ảnh bình thường; tab QA vẫn tìm cảnh và đếm người, vật bằng YOLO, còn câu hỏi màu, hành động… thì người dùng
+xem ảnh rồi tự trả lời (mô hình hỏi đáp Qwen2.5-VL mặc định tắt, notebook Colab tự bật).
+
 Có GPU (Colab T4) thì chạy thêm **cell 3b** của `colab_build_index.ipynb` để bật Qwen embedding + reranker: kết quả hiện ngay như cũ, khoảng 5 giây sau
 20 sự kiện đầu tự xếp lại. Thiếu GPU hoặc thiếu chỉ mục Qwen thì app báo rồi chạy bằng 2 mô hình gốc. Cần `sentence-transformers>=5.4`.
 
@@ -187,7 +190,7 @@ config.yaml          cấu hình dữ liệu, mô hình, trọng số tìm kiế
 build_index.py       vector ảnh -> index/emb/<model>/, index/meta.csv
 build_tiles.py       vector 8 ô mỗi ảnh -> index/tiles/<model>/
 build_people.py      YOLO người + vật -> index/people/
-app.py               giao diện Gradio (tab KIS, tab QA, tab Người)
+app.py               giao diện Gradio (tab KIS, tab QA)
 search_cli.py        truy vấn từ dòng lệnh
 submit.py            nộp bài / kiểm tra DRES từ dòng lệnh (qua lớp bảo vệ)
 benchmark.py         đo R@K, MRR mức ảnh và mức sự kiện
