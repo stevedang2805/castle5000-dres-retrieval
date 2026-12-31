@@ -8,10 +8,10 @@ không có GPU, khoảng 10 giây: `python bench/qa_text_eval.py`._
 - **Cấu hình tìm ảnh tốt nhất vẫn là cấu hình D của đợt 3** (SigLIP2 + DFN + Qwen3-VL-Embedding-2B, rồi Qwen3-VL-Reranker-2B xếp lại
   20 sự kiện đầu): MRR theo sự kiện trên đề thi 0,497, so với 0,421 của cấu hình đang bật.
 - **Cấu hình đó đã chạy trọn trên T4 thật**, gồm cả lúc nhường GPU cho model hỏi đáp (mục 1). Phép thử gọi thẳng các hàm của app; giao diện trên Colab (cell 3b rồi cell 6) thì chưa bấm thử.
-- **Dùng LLM API để mô tả ảnh rồi tìm bằng chữ: không giúp.** Mức tăng chưa vượt được mô tả gán ngẫu nhiên. Hướng này dừng (mục 2).
+- **Dùng Claude Opus 5.6 qua API để mô tả ảnh rồi tìm bằng chữ: không giúp.** Mức tăng chưa vượt được mô tả gán ngẫu nhiên. Hướng này dừng (mục 2).
 - **Tab hỏi đáp có một lỗi tách câu, đã sửa.** Câu "Tổng cộng bao nhiêu lát bánh mì…" trước đây chỉ còn chữ "Tổng cộng" khi đem đi tìm. Trên 30 câu tự soạn, MRR tìm đúng ảnh tăng 0,370 → 0,417 (mục 3.1).
   Thêm Qwen vào tab này không giúp, nên không thêm.
-- **Trả lời khi được đưa đúng ảnh: Qwen2.5-VL-3B đúng 21/36 câu, Qwen3.5-9B nén 4-bit đúng 28, một mô hình thương mại qua API đúng 34** (mục 3.2). Qwen3.5-9B miễn phí, có trong app ở dạng tuỳ chọn (cell 3c). Mô hình qua API tốn tiền nên không đưa vào app.
+- **Trả lời khi được đưa đúng ảnh: Qwen2.5-VL-3B đúng 21/36 câu, Qwen3.5-9B nén 4-bit đúng 28, Claude Opus 5.6 qua API đúng 34** (mục 3.2). Qwen3.5-9B miễn phí, có trong app ở dạng tuỳ chọn (cell 3c). Mô hình qua API tốn tiền nên không đưa vào app.
 - **Bản 8B nén 4-bit của Qwen: không hơn bản 2B** ở cả vai trò tìm ảnh lẫn xếp lại, theo luật đã chốt trước khi có điểm (mục 4, 5). Giữ bản 2B.
 - **Đợt đo cuối (mục 8): cả bốn hướng còn lại đều không hơn rõ** — ảnh 1280 px, bản 8B không nén, Qwen3.5-9B chấm có/không, lớp thích nghi học từ mô tả ảnh.
   Phần nâng cấp model dừng ở đây; cấu hình D là cấu hình cuối.
@@ -34,9 +34,9 @@ không có GPU, khoảng 10 giây: `python bench/qa_text_eval.py`._
 - **Lần chạy trọn đầu tiên bị dừng vì hết RAM hệ thống** (12,7 GB, chỉ còn trống khoảng 0,6 GB sau khi nạp chỉ mục). `src/gpu.py` nay trả lại RAM cho hệ điều hành sau mỗi
   lần nạp model, và lần chạy sau đó qua hết. Lần sau đó cũng có sẵn model trên đĩa, nên chưa tách được riêng tác dụng của bản sửa.
 
-## 2. Mô tả ảnh bằng LLM API rồi tìm bằng chữ — không dùng
+## 2. Mô tả ảnh bằng Claude Opus 5.6 (API) rồi tìm bằng chữ — không dùng
 
-Một mô hình thương mại viết mô tả có cấu trúc cho từng ảnh (số người, từng người, đồ vật kèm chữ đọc được, bối cảnh), chạy theo lô nên giá còn
+Claude Opus 5.6 (`claude-opus-5-6`, gọi qua API của Anthropic) viết mô tả có cấu trúc cho từng ảnh (số người, từng người, đồ vật kèm chữ đọc được, bối cảnh), chạy theo lô nên giá còn
 một nửa. **Hết 14,7 USD cho 1.483 ảnh** thì tài khoản hết tiền, chưa đủ 3.617 ảnh đại diện. Vì vậy chỉ xếp hạng trong 2.140 ảnh có mô tả (tính cả khung hình
 gần y hệt) và chỉ đo 60 câu có đáp án nằm trong đó: dev 33 câu / 11 cảnh, tune 3 câu, đề thi 24 câu / 4 cảnh.
 
@@ -99,7 +99,7 @@ Số câu đúng trên 36 câu, T4, cách tách câu mới (`python bench/qa_vlm
 | Qwen3.5-4B | 25 | 21 | 22 | 1,4 | 9,4 GB |
 | Qwen3.5-4B nén 4-bit | 25 | 18 | 20 | 1,4–1,6 | 4,3 GB |
 | **Qwen3.5-9B nén 4-bit** (tuỳ chọn, cell 3c) | **28** | **22** | **22** | 1,9 | 9,3 GB |
-| Mô hình thương mại qua API (tốn tiền) | 34 | chưa đo | chưa đo | 1,7 | – |
+| Claude Opus 5.6 qua API (tốn tiền) | 34 | chưa đo | chưa đo | 1,7 | – |
 
 - **Qwen3.5-9B nén 4-bit tốt nhất trong các model miễn phí.** So với bản 3B: đúng ảnh thêm 9 câu, mất 2 (kiểm định dấu p = 0,065); ảnh đầu tiên thêm 5, mất 0 (p = 0,062);
   3 ảnh thêm 9, mất 0 (p = 0,004). Với 1 ảnh thì chưa chắc chắn, và đây là model tốt nhất trong 5 lựa chọn nên con số hơi lạc quan. Vì vậy để ở dạng tuỳ chọn.
@@ -117,7 +117,7 @@ Số câu đúng trên 36 câu, T4, cách tách câu mới (`python bench/qa_vlm
   số câu đúng 20 và 21.
 - Đưa 3 ảnh làm bản 3B tệ hơn (17 → 13); Qwen3.5-9B thì không đổi. App vẫn chỉ đưa ảnh đầu tiên.
 - Lần đo sáng 30/12 với cách tách câu cũ: bản 3B đúng 21, 16, 12 câu.
-- Phần lớn câu và đáp án được soạn bằng chính mô hình thương mại đó, nên con số 34/36 có thể thiên vị cho nó. Chênh lệch 13 câu thì khó chỉ do thiên vị.
+- Phần lớn câu và đáp án cũng do Claude soạn (bản cũ hơn), nên con số 34/36 có thể thiên vị cho mô hình này. Chênh lệch 13 câu thì khó chỉ do thiên vị.
 - **Đếm người bằng YOLO đúng 6/6** trên ảnh bằng chứng ở ngưỡng 0,3 và 0,4. Qwen2.5-VL-3B và Qwen3.5-9B đều đếm thiếu ở 3/6 câu, không câu nào đếm thừa. Luật "lấy số lớn hơn giữa YOLO và VLM" của app vì vậy
   cho đúng 6/6. Lấy số lớn nhất của ±3 khung lân cận thì còn 5/6.
 - Hỏi riêng từng người cho câu "đang cầm gì": Qwen đúng 3/7, không hơn cách hỏi cả ảnh (4/7).
@@ -177,10 +177,10 @@ Chạy ngày 30/12 trên Kaggle (2 GPU T4, 72 phút cho cả ba phần). Mức s
 |---|---|
 | Dò trọng số, luật, cách gộp | dừng: mức tăng còn lại nhỏ hơn nhiễu (đợt 3, mục 1.2) |
 | CLIP lớn hơn, reranker xuống 40 sự kiện | đã đo, không giúp (đợt 3, mục 3) |
-| Mô tả ảnh bằng LLM API | đã đo, không giúp (mục 2) |
+| Mô tả ảnh bằng Claude Opus 5.6 (API) | đã đo, không giúp (mục 2) |
 | Bản 8B nén 4-bit | đã đo, không giúp (mục 5) |
 | Ảnh 1280 px, reranker 8B không nén, Qwen3.5-9B có/không, lớp thích nghi | đã đo, không hướng nào hơn rõ (mục 8). **Cấu hình D là điểm dừng** |
-| Model hỏi đáp mạnh hơn cho tab QA | Qwen3.5-9B miễn phí, có ích, đã có trong app (mục 3.2). Mô hình thương mại đúng nhiều hơn nữa nhưng tốn tiền |
+| Model hỏi đáp mạnh hơn cho tab QA | Qwen3.5-9B miễn phí, có ích, đã có trong app (mục 3.2). Claude Opus 5.6 đúng nhiều hơn nữa nhưng tốn tiền |
 | Thêm câu hỏi thật có đáp án, luyện 👍 và nộp sớm | không cần model mới, vẫn là việc có ích nhất |
 
 ## 7. Dữ liệu đi kèm

@@ -1,6 +1,6 @@
 Kết quả in ra của lần chạy T4 sáng 30/12/2026 (đã bỏ thanh tiến độ, cảnh báo và thông báo lỗi dài). Đọc kèm docs/nang_cap_dot4.md.
 
-##### 1. Tìm bằng mô tả ảnh do mô hình thương mại viết qua API (1.483 ảnh)
+##### 1. Tìm bằng mô tả ảnh do Claude Opus 5.6 viết qua API (1.483 ảnh)
 [mô tả] --subset: chỉ xếp hạng trong 2140/5000 ảnh có mô tả, giữ 60 câu (dev 33 câu / 11 cảnh, tune 3 câu / 3 cảnh, test 24 câu / 4 cảnh)
 [mô tả] 2140/5000 ảnh có mô tả riêng (hoặc của khung y hệt), 1789 ảnh mượn
 3 model (chưa mô tả)                         dev 0.324 (R1 0.27 R10 0.42 R30 0.61 R100 0.76) | tune 1.000 (R1 1.00 R10 1.00 R30 1.00 R100 1.00) | test 0.521 (R1 0.50 R10 0.58 R30 0.62 R100 0.71) | sự kiện dev 0.379 tune 1.000 test 0.533
