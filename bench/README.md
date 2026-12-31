@@ -67,7 +67,7 @@ Thêm câu QA thật (đã biết đáp án sau mỗi buổi thi thử) vào fil
 | `python bench/dres_export.py kis "Thi Chinh Thuc.json"` | `bench/kis_official.jsonl` — 16 câu KIS × 6 mốc gợi ý (h1 = 0 s … h6 = 250 s), đáp án = mọi ảnh BTC nhận |
 | `python bench/dres_export.py report "Thi Chinh Thuc.json"` | `docs/ket_qua_thi.md` — 16 đội: đúng/sai, từng câu, từng lần nộp của đội (lệch giờ / lệch frame) |
 | `python bench/dres_export.py log "Thi Chinh Thuc.json" query_log.jsonl` | `docs/phan_tich_log.md` — lúc thi ảnh đúng có vào top-30 không; nhóm lỗi A/B/C; thói quen dùng công cụ |
-| `python bench/dres_export.py loss "Thi Chinh Thuc.json" scores.csv --log query_log.jsonl` | `docs/diem_bi_mat.md` — hồi quy công thức chấm trên bảng điểm (R² 0,996) và điểm có thể đạt |
+| `python bench/dres_export.py loss "Thi Chinh Thuc.json" scores.csv --log query_log.jsonl` | `docs/diem_bi_mat.md` — đối chiếu công thức chấm với bảng điểm, tương quan với thứ hạng, điểm có thể đạt |
 | `python benchmark.py --bench bench/kis_official.jsonl` (Colab, cell 7c) | so biến thể trên đáp án BTC; thêm cột `ảnh R@10 h1…h6` (ảnh đúng vào top-10 ở mốc gợi ý nào) |
 | `python bench/replay_log.py --export … --log query_log.jsonl` (Colab, cell 7c) | chạy lại đúng các câu đội đã gõ lúc thi trên hệ thống mới |
 | `python bench/report_metrics.py` | `bench/report_metrics.csv` — P@10, MAP, nDCG@10, RBP cùng R@k, MRR của 5 cấu hình trong Bảng 9 của báo cáo; CPU, vài giây |

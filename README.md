@@ -175,8 +175,10 @@ Giờ đọc từ câu: [8, 9, 10, 11]
 | Tab QA: cách viết câu để tìm ảnh, mô hình trả lời (30/12) | `bench/qa_text_eval.py` | `docs/nang_cap_dot4.md`, `bench/dot4/` |
 | Các hướng thử cuối: ảnh 1280 px, reranker 8B không nén, Qwen3.5-9B có/không (Phụ lục C); giảm ô ảnh ở câu ngắn | `bench/dot_cuoi.py`, `bench/cau_ngan.py` | `docs/nang_cap_dot4.md` mục 8 và 9, `bench/dot4/do_dot_cuoi.txt` |
 | Qwen3-VL-Embedding-2B (Bảng 12) | `bench/qwen_embed.py`, `bench/qwen_test.py` | `bench/qwen_test_results.txt` |
-| Các cách không hơn: PRF, làm mượt, RRF, một mô hình (Bảng 10) | `benchmark.py`, đặt `tile_weight: 0` trong `config.yaml` | in ra khi chạy |
-| Kiểm lại top-10 bằng VLM, tìm chuỗi ATLAS | `benchmark.py --vlm-rerank 10 --chain bench/chain_set.jsonl` (GPU) | `bench/colab_20261203_v2/` |
+| Các cách không hơn: PRF, làm mượt, RRF, một mô hình (Bảng 10) | `benchmark.py`, đặt `tile_weight: 0` trong `config.yaml` | `bench/bang10/` |
+| Điểm nếu sửa từng loại lỗi (Bảng 16), tương quan với thứ hạng | `bench/dres_export.py loss` (cần file xuất từ DRES) | `docs/diem_bi_mat.md` |
+| Số người YOLO tìm được (13.028 người ở 3.769 ảnh) | `build_people.py` | `bench/colab_20261203_v2/people_v2.csv` |
+| Kiểm lại top-10 bằng VLM (0.376, 21.8 giây mỗi câu), tìm chuỗi ATLAS (4/4 so với 2/4) | `benchmark.py --vlm-rerank 10 --chain bench/chain_set.jsonl` (GPU) | `bench/colab_20261203_v2/bench_official_v2.csv` (dòng cuối), `bench_official_v2_chain.csv` |
 | Ngưỡng đếm người (20/22 ảnh) | `bench/count_bench.py` | `bench/count_gt.jsonl` |
 
 Ghi chú: ở KIS11 có 7 ảnh giống hệt nhau nên bằng điểm, trong đó chỉ 6 ảnh nằm trong danh sách đáp án. Ảnh nào đứng đầu tuỳ máy,

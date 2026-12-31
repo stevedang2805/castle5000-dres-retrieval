@@ -216,19 +216,26 @@ def cmd_log(args):
     print(f"-> {out}")
 
 
+def spearman(x, y):
+    """Tương quan hạng; các giá trị bằng nhau nhận hạng trung bình."""
+    import numpy as np
+    import pandas as pd
+
+    return float(np.corrcoef(pd.Series(x, dtype=float).rank(), pd.Series(y, dtype=float).rank())[0, 1])
+
+
 def cmd_loss(args):
     """Ước lượng đội mất bao nhiêu điểm vì (1) nộp sai trước khi đúng, (2) máy đã đưa ảnh đúng lên top-K mà không nộp.
 
-    Điểm ước lượng bằng hồi quy trên bảng điểm của mọi đội: điểm ≈ a + b·giây + c·số lần sai trước khi đúng.
+    Điểm tính bằng công thức của cuộc thi: max(0, 1000 − 500·t/T − 100·w), T = thời lượng câu; có đối chiếu với bảng điểm.
     (2) dùng nhật ký app: thời điểm SỚM NHẤT ảnh đúng (hoặc ảnh cùng sự kiện) đứng hạng ≤ K + độ trễ chọn ảnh trung vị của đội.
     """
     import csv
     import datetime as dt
 
-    import numpy as np
-
     d, tasks, runs = load(args.export)
     T = {t["id"]: t for t in tasks}
+    dur = {t["name"]: t["duration"] for t in tasks}
     sc = {}
     for r in csv.reader(open(args.scores, encoding="utf-8-sig")):
         try:
@@ -238,31 +245,40 @@ def cmd_loss(args):
     teams = sorted({k[1] for k in sc})
     names = [t["name"] for t in tasks]
 
-    # --- hồi quy điểm theo thời gian + số lần sai (mỗi nhóm KIS / QA)
-    obs = collections.defaultdict(list)
-    for t in tasks:
-        for tm, v in submissions(t, runs).items():
-            ok = next((sec for sec, s, _ in v if s == "CORRECT"), None)
-            if ok is not None and (t["name"], tm) in sc:
-                nw = sum(1 for sec, s, _ in v if s == "WRONG" and sec <= ok)
-                obs[t["taskGroup"]].append((ok, nw, sc[(t["name"], tm)]))
-    fit = {}
-    L = ["# Ước lượng điểm bị mất — tự sinh bởi bench/dres_export.py loss", "",
-         "## Công thức chấm: hồi quy trên bảng điểm của cả 16 đội", "",
-         "Công thức đúng là công thức KIS của VBS (bài giảng Buổi 6) nhân 10: điểm = max(0, 1000 − 500·t/T − 100·w). "
-         "Hồi quy dưới đây là bản ước lượng đầu, nên các mức TB thấp hơn báo cáo khoảng 6–7 điểm.", ""]
-    for g, o in obs.items():
-        A = np.array([[1, s, w] for s, w, _ in o], float)
-        y = np.array([p for *_, p in o])
-        coef = np.linalg.lstsq(A, y, rcond=None)[0]
-        r2 = 1 - ((y - A @ coef) ** 2).sum() / ((y - y.mean()) ** 2).sum()
-        fit[g] = coef
-        L.append(f"- **{g}**: điểm ≈ {coef[0]:.0f} − {-coef[1]:.2f} × giây − {-coef[2]:.0f} × lần sai trước khi đúng "
-                 f"(R² = {r2:.3f}, {len(o)} lần đúng)")
+    def pred(name, sec, nw=0):
+        return max(0.0, 1000 - 500 * sec / dur[name] - 100 * nw)
 
-    def pred(g, sec, nw=0):
-        a, b, c = fit[g]
-        return max(0.0, a + b * sec + c * nw)
+    # --- công thức có khớp bảng điểm không + mỗi đội: thời gian tới đáp án đúng, số câu KIS đúng, số lần sai
+    gap_max, n_ok = 0.0, 0
+    t_ok, kis_ok, wrong = collections.defaultdict(list), collections.Counter(), collections.Counter()
+    for t in tasks:
+        per = collections.defaultdict(list)
+        for r in runs.get(t["id"], []):
+            for s in r["submissions"]:
+                per[s["teamName"]] += [((s["timestamp"] - r["started"]) / 1000, a["status"]) for a in s["answers"]]
+        for tm, v in per.items():
+            v.sort()
+            wrong[tm] += sum(s == "WRONG" for _, s in v)
+            ok = next((sec for sec, s in v if s == "CORRECT"), None)
+            if ok is None:
+                continue
+            t_ok[tm].append(ok)
+            kis_ok[tm] += t["taskGroup"] == "KIS"
+            if (t["name"], tm) in sc:
+                n_ok += 1
+                nw = sum(s == "WRONG" and sec < ok for sec, s in v)
+                gap_max = max(gap_max, abs(pred(t["name"], ok, nw) - sc[(t["name"], tm)]))
+    tb = [sum(sc.get((n, tm), 0) for n in names) for tm in teams]
+    L = ["# Ước lượng điểm bị mất — tự sinh bởi bench/dres_export.py loss", "",
+         "## Công thức chấm", "",
+         "Công thức KIS của VBS (bài giảng Buổi 6) nhân 10: điểm = max(0, 1000 − 500·t/T − 100·w), "
+         "t = giây tới đáp án đúng, T = thời lượng câu (KIS 300 s, QA 480 s), w = số lần sai trước khi đúng.", "",
+         f"- Đối chiếu với bảng điểm DRES: {n_ok} lần trả lời đúng của {len(teams)} đội, lệch nhiều nhất {gap_max:.2f} điểm",
+         "", f"## Thứ hạng phụ thuộc vào gì (tương quan hạng Spearman với điểm trung bình, {len(teams)} đội)", "",
+         f"- Số câu KIS đúng: {spearman(tb, [kis_ok[a] for a in teams]):.2f}",
+         f"- Số lần nộp sai: {spearman(tb, [wrong[a] for a in teams]):.2f}",
+         f"- **Trung vị** thời gian tới đáp án đúng: {spearman(tb, [statistics.median(t_ok[a]) for a in teams]):.2f}"
+         f" (nếu dùng trung bình thay cho trung vị: {spearman(tb, [statistics.mean(t_ok[a]) for a in teams]):.2f})"]
 
     me = args.team
     mine = {n: sc.get((n, me), 0.0) for n in names}
@@ -275,7 +291,7 @@ def cmd_loss(args):
         ok = next((sec for sec, s, _ in v if s == "CORRECT"), None)
         nw = sum(1 for sec, s, _ in v if s == "WRONG" and ok is not None and sec <= ok)
         if ok is not None and nw:
-            gain = pred(t["taskGroup"], ok) - pred(t["taskGroup"], ok, nw)
+            gain = pred(t["name"], ok) - pred(t["name"], ok, nw)
             new[t["name"]] += gain
             rows.append((t["name"], f"bỏ {nw} lần nộp sai trước khi đúng", gain))
     # (2) câu trượt nhưng nhật ký cho thấy ảnh đúng đã ở top-K
@@ -288,7 +304,8 @@ def cmd_loss(args):
         lag = [x["sec_after_search"] for x in Q if x["kind"] == "submit_kis" and "✅" in x.get("result", "")
                and x.get("sec_after_search") is not None]
         lag = statistics.median(lag) if lag else 20.0
-        L.append(f"- Độ trễ chọn ảnh của đội (trung vị, từ lúc tìm tới lúc nộp đúng): {lag:.0f} s")
+        L += ["", f"Độ trễ chọn ảnh của đội (trung vị, từ lúc tìm tới lúc nộp đúng): **{lag:.0f} s**, được cộng vào "
+              "thời điểm ảnh đúng xuất hiện ở các mức (2) và (3)."]
         for r in d["tasks"]:
             t = T[r["templateId"]]
             if t["taskGroup"] != "KIS" or mine[t["name"]] > 0:
@@ -304,9 +321,9 @@ def cmd_loss(args):
                             hit = (ts(x) - s0, rk)
                             break
                 if hit and hit[0] + lag <= e0 - s0:
-                    gain = pred("KIS", hit[0] + lag)
+                    gain = pred(t["name"], hit[0] + lag)
                     what = ("ảnh đúng hạng" if kind == "exact" else "ảnh cùng sự kiện (cần tua tới frame BTC nhận) hạng")
-                    rows.append((t["name"], f"{what} {hit[1]} lúc {hit[0]:.0f}s — nộp ngay", gain, kind))
+                    rows.append((t["name"], f"{what} {hit[1]} lúc {hit[0]:.0f}s — nộp sau {lag:.0f}s chọn ảnh", gain, kind))
                     break
         for n, _, g, kind in [r for r in rows if len(r) == 4]:
             new[n] += g if kind == "exact" else 0

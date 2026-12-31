@@ -1,5 +1,7 @@
 """Phần Qwen tuỳ chọn: thiếu GPU / thiếu chỉ mục thì app vẫn chạy bằng 2 model cũ; công thức trộn điểm khi xếp lại."""
 import json
+import sys
+import types
 
 import numpy as np
 import pandas as pd
@@ -192,12 +194,11 @@ def test_reranker_path_sua_repo_khai_bao_lech_thu_muc(tmp_path):
 
 def test_reranker_8b_giu_nguyen_phan_mat_va_lop_cham_diem(monkeypatch):
     """Nén 4-bit mà đụng tới lm_head thì điểm yes/no sai; đưa kèm device thì bitsandbytes báo lỗi khi .to()."""
-    import sentence_transformers
-
     seen = {}
     monkeypatch.setattr(qwen_vl, "nf4", lambda dtype, skip, device: {"device_map": {"": device}, "skip": skip})
     monkeypatch.setattr(qwen_vl, "reranker_path", lambda m: m)
-    monkeypatch.setattr(sentence_transformers, "CrossEncoder", lambda name, **kw: seen.update(kw, name=name))
+    gia = types.SimpleNamespace(CrossEncoder=lambda name, **kw: seen.update(kw, name=name))  # gói tuỳ chọn: máy có thể chưa cài
+    monkeypatch.setitem(sys.modules, "sentence_transformers", gia)
     qwen_vl.load_reranker("8B", "fp16", "4bit")
     assert "lm_head" in seen["model_kwargs"]["skip"] and "model.visual" in seen["model_kwargs"]["skip"]
     assert seen["model_kwargs"]["device_map"] == {"": 0} and "device" not in seen
