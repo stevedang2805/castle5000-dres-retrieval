@@ -1,3 +1,24 @@
+# Thư mục `bench/` — file nào ra số liệu nào trong báo cáo
+
+Lệnh chạy lại từng nhóm số liệu: README gốc và Phụ lục A của báo cáo.
+
+| Thư mục / file | Số liệu trong báo cáo |
+|---|---|
+| `kis_official.jsonl`, `kis_all.jsonl`, `kis_dev45.jsonl` | Ba bộ câu đo: đề thi (96), bộ chỉnh (24), bộ 135 câu |
+| `ablation_recheck.csv`, `report_metrics.csv` | Bảng 9: từng cải tiến, cấu hình chốt (chạy lại 25/12; P@10, MAP, nDCG@10 đo 31/12) |
+| `colab_20261203_v2/ablation_v2_people.csv` | Bảng 9: lần đo 03/12 (MRR 0.353) |
+| `colab_20261203/ablation_results.csv` | Mục 5.4: cấu hình chốt chỉ 0.320 khi chưa có bảng thuật ngữ |
+| `bang10/` | Bảng 10: PRF, làm mượt, RRF, một mô hình |
+| `colab_20261203_v2/bench_official_v2.csv`, `bench_official_v2_chain.csv` | Mục 5.4: kiểm chứng top-10 bằng Qwen2.5-VL (0.376), chuỗi ATLAS (4/4 so với 2/4) |
+| `colab_20261203_v2/people_v2.csv`, `count_gt.jsonl` | Chỉ mục người: 13.028 người ở 3.769 ảnh; ngưỡng đếm người (20/22) |
+| `verify_ui_results.txt` | Mục 5.4: phản hồi đúng/sai cảnh, lọc theo buổi, tua frame |
+| `qwen_test_results.txt`, `text_cache_qwen.npz` | Mục 5.4: Qwen3-VL-Embedding-2B |
+| `combined_results.txt` | Bảng 13: Qwen + reranker (MRR 0.414) |
+| `dot3/` (+ `docs/nang_cap_dot3.md`) | Bảng 14: đo lại trên ba bộ câu; CLIP cỡ tỷ tham số; xếp lại 40 sự kiện |
+| `dot4/` (+ `docs/nang_cap_dot4.md`) | Phụ lục C: hỏi đáp QA, mô tả ảnh, bản 8B |
+| `colab_20261203*/text_cache*.npz` | Vector câu đã mã hoá sẵn, để đo lại không cần GPU |
+| `../docs/ket_qua_thi.md`, `phan_tich_log.md`, `diem_bi_mat.md` | Mục 5.2–6: bảng xếp hạng, nhóm lỗi, Bảng 16 |
+
 # Bộ test KIS nhỏ (Batch3)
 
 `kis_batch3.jsonl` — 12 câu hỏi kiểu KIS tự soạn có công cụ AI hỗ trợ, sau khi xem ảnh Batch3 (22/11/2026).
@@ -19,7 +40,7 @@ Giới hạn — đọc trước khi tin số liệu:
   16, 18, 20). Câu mới được viết bằng cách **xem ảnh trực tiếp**, không nhìn kết quả tìm kiếm của hệ thống
   (tránh vòng lặp tự xác nhận — bài học AIC26). Mỗi câu vẫn chỉ tìm trong batch của nó (`batch`).
 - `qa_set.jsonl` (11 câu QA, Batch1/2) đã được gộp vào `qa_all.jsonl` theo định dạng của `qa_bench.py`
-  (thêm `scene`, `scene_en`, `batch`). `qa_all.jsonl` = 25 câu `qa_batch3.jsonl` + 11 câu đó; `qa_bench.py` dùng
+  (thêm `scene`, `scene_en`, `batch`). `qa_all.jsonl` = 25 câu QA tự soạn trên Batch3 (bên dưới) + 11 câu đó; `qa_bench.py` dùng
   file này mặc định.
 - Màn hình test card "CASTLE 2024 Dataset" xuất hiện ở **3 giờ** (08, 13, 20): câu `testcard` chỉ đúng khi
   giới hạn trong Batch3. Câu hỏi thật về test card sẽ có nhiều đáp án đúng.
@@ -36,7 +57,7 @@ Giới hạn — đọc trước khi tin số liệu:
 
 # Bộ test QA nhỏ (Batch3)
 
-`qa_batch3.jsonl` — 25 câu hỏi kiểu QA tự soạn có công cụ AI hỗ trợ, sau khi xem ảnh Batch3 ở độ phân giải gốc (29/11/2026).
+25 câu đầu của `qa_all.jsonl` — câu hỏi kiểu QA tự soạn có công cụ AI hỗ trợ, sau khi xem ảnh Batch3 ở độ phân giải gốc (29/11/2026).
 Mỗi câu có: `question` (tiếng Việt), `type`, `answer` + `accept` (các cách viết được tính đúng), `evidence` (ảnh
 chứa đáp án), `scene` / `scene_en` (mô tả cảnh viết tay để đo phần tìm ảnh), `note`.
 

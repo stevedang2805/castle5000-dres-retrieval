@@ -208,5 +208,5 @@ src/guard.py         lớp bảo vệ nộp bài
 src/dres.py          client DRES API v2
 bench/               bộ câu hỏi có đáp án, các script đo và kết quả đã lưu
 tests/               test tự động (pytest)
-docs/                kết quả thi, kết quả đo; hướng dẫn đầy đủ từng tính năng: docs/HUONG_DAN_CHI_TIET.md
+docs/                kết quả thi, kết quả đo từng đợt nâng cấp
 ```

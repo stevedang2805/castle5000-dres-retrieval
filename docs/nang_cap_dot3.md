@@ -144,7 +144,7 @@ MRR mức sự kiện, chưa tính reranker, dev | tune | đề thi. Gốc: bộ
 đề thi 0,552 và 0,613. Hai bộ trái chiều nên chưa kết luận được, cần dựng đủ 5.000 ảnh.
 
 Các hướng đã loại ở đợt trước (NNN, MetaCLIP 2 B/16, YOLOE, nhãn người, PRF, làm mượt, RRF, VLM trả lời có/không, viết lại câu bằng LLM,
-Florence-2 + BM25…): bảng tóm tắt ở `docs/HUONG_DAN_CHI_TIET.md`.
+Florence-2 + BM25…): bảng tóm tắt cũ đã bỏ khỏi kho, xem lịch sử git (commit dc0cb0f, `docs/HUONG_DAN_CHI_TIET.md`).
 
 ## 4. Nút 👍: có lợi nhất, nhưng phải bấm đúng
 
