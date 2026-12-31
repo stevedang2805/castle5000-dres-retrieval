@@ -1,5 +1,8 @@
 # Kết quả ablation — nâng cấp bộ máy tìm kiếm sau kỳ thi (03/12/2026)
 
+> Đây là lần đo đầu, với bản dịch cũ (chưa chèn lại các từ bị dịch hỏng) và trọng số người 0.25, nên MRR và vài thứ hạng khác báo cáo.
+> Báo cáo dùng lần chạy lại 25/12 (`person_weight: 0`, `bench/colab_20261203_v2/text_cache_v2.npz`): MRR đề thi 0.245 → **0.348**, xem `bench/ablation_recheck.csv`.
+
 Số liệu gốc: `bench/colab_20261203/` (Colab T4, cell 7d) và `bench/colab_20261203/ablation_results.csv`
 (`python bench/ablation.py --text-cache bench/colab_20261203/text_cache.npz`, chạy trên máy cá nhân ~1 phút, không cần GPU).
 

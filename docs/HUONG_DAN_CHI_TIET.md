@@ -123,8 +123,8 @@ Số đo: `docs/nang_cap_dot4.md` mục 3.
 Chỉ máy người nộp tick 🔓. App chặn: task không RUNNING, nộp nhầm loại, task đã CORRECT, nộp trùng (sổ ghi
 `submissions.jsonl` trên Drive, còn sau khi khởi động lại), bấm 2 lần, đáp án QA > 5 từ, và **nộp lại bài bị lỗi
 mạng** (server có thể đã nhận — xem Viewer rồi mới tick *Bỏ qua cảnh báo*). 202 ⏳ = đang chờ trọng tài, CHƯA phải đúng.
-**QA cùng nghĩa** (`src/qa_match.py`): trọng tài chấm theo nghĩa, nên `3` / `ba` / `3 người` / `three`,
-`đỏ` / `red`, `có` / `yes` bị coi là 1 đáp án. Bài cùng nghĩa đã bị chấm WRONG → **chặn cứng**; đang chờ chấm
+**QA cùng nghĩa** (`src/qa_match.py`): trọng tài là người đọc đáp án, nên app coi `3` / `ba` / `3 người` / `three`,
+`đỏ` / `red`, `có` / `yes` là 1 đáp án. Bài cùng nghĩa đã bị chấm WRONG → **chặn cứng**; đang chờ chấm
 → chặn, chỉ nộp được khi tick *Bỏ qua cảnh báo*. Không bỏ dấu khi so (`bà` ≠ `ba`), `xanh` một mình không quy đổi.
 Gửi thêm đáp án **khác** trong 90 giây khi bài trước còn ⏳ → cảnh báo (dễ thành 2 bài sai); chưa tick 🔓 thì đầu trang
 hiện biểu ngữ "CHỈ XEM". Mở app là tự kết nối DRES và chọn evaluation ACTIVE.
@@ -188,13 +188,13 @@ Mọi quyết định bật/tắt dựa trên số đo: chọn trọng số trê
 số của đúng cấu hình đó trên **đề thi thật** (`bench/kis_official.jsonl`, 16 câu × 6 mốc gợi ý = 96 truy vấn). Bảng số
 và cách tái lập: `docs/ket_qua_ablation.md`.
 
-> Số trong hai bảng dưới đo trên chỉ mục ảnh ở máy cá nhân (mốc cấu hình chốt 0.353, hoặc 0.350 khi MRR chỉ tính trong top-30). Chạy lại trên Colab ra 0.348 (một truy vấn gần hoà điểm) — **không cộng dồn** số của hai máy.
+> Số trong hai bảng dưới đo trên chỉ mục ảnh ở máy cá nhân (mốc cấu hình chốt 0.353, hoặc 0.350 khi MRR chỉ tính trong top-30). Chạy lại trên Colab ra 0.348 (KIS11 có 7 ảnh giống hệt nhau, chỉ 6 ảnh là đáp án, ảnh nào đứng đầu tuỳ máy) — **không cộng dồn** số của hai máy.
 
 | Thành phần | Kết quả trên đề thi thật | Trạng thái |
 |---|---|---|
 | Ô ảnh (8 ô/ảnh, vật nhỏ) + giờ đọc từ câu + ưu tiên số người khớp câu (`bench/ablation.py`) | MRR 0.245 → **0.353**, R@10 0.32 → 0.42; RBP/nDCG@10 cùng chiều | ✅ bật (`tile_weight 0.5, hour_hint 2, count_prior 1`) |
-| Bản dịch VI→EN có bảng thuật ngữ dữ liệu (`repair_glossary`) | MRR gợi ý đầu (h1) 0.170 → 0.232 | ✅ bật |
-| 👍/👎 phản hồi của người dùng (relevance feedback) | mô phỏng 1 lần 👍: top-5 36% → 52% | ✅ bật |
+| Bản dịch VI→EN có bảng thuật ngữ dữ liệu (`repair_glossary`) | cấu hình chốt: MRR 0.320 → 0.353; hệ thống lúc thi: vẫn 0.245 | ✅ bật |
+| 👍/👎 phản hồi của người dùng (relevance feedback) | mô phỏng 1 lần 👍: top-5 38% → 52% | ✅ bật |
 | Gộp sự kiện ±30 frame | sự kiện R@10 0.53 → 0.58 | ✅ bật |
 | Tìm chuỗi ATLAS (`src/chain.py`) | 4 chuỗi tự gán: R@1 0.50 → 1.00; 4 câu "sau đó" của đề: không chứng minh được | ✅ nút riêng, không thay tìm thường |
 | Bộ điều phối luật (`src/router.py`): nhận câu chuỗi / ảnh đầu-cuối / phủ định → gợi ý thao tác | chỉ gợi ý, không đổi xếp hạng | ✅ gợi ý + nút "🔗" |
@@ -280,8 +280,8 @@ Notebook `colab_verify.ipynb` chạy cả 3 bước trên Colab (không nộp g�
 | Thử Qwen3-VL-Embedding-2B thay/thêm cho DFN | `python bench/qwen_embed.py --repo <thư mục clone QwenLM/Qwen3-VL-Embedding>` (dựng chỉ mục ảnh, GPU) rồi `python bench/qwen_test.py --text-cache bench/text_cache_qwen.npz --no-model` | `bench/qwen_test_results.txt` |
 | Đo lại trên 3 bộ câu, mức sự kiện (đợt 3) | `python bench/final_table.py` | `docs/nang_cap_dot3.md` |
 
-Ghi chú: các cấu hình có ô ảnh x0.5 có một truy vấn gần hoà điểm, nên MRR cấu hình chốt dao động 0.348–0.353 giữa các máy
-(chỉ mục ô ảnh lưu float16).
+Ghi chú: ở KIS11 có 7 ảnh giống hệt nhau nên bằng điểm, trong đó chỉ 6 ảnh nằm trong danh sách đáp án. Ảnh nào đứng đầu tuỳ máy,
+nên MRR của cấu hình chốt ra 0.348 hoặc 0.353.
 
 ## Đo và nhật ký
 

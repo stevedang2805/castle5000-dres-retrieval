@@ -70,7 +70,7 @@ class SearchEngine:
                 print(f"[search] CẢNH BÁO '{m['key']}': {emb.shape[0]} embedding nhưng có {self.N} ảnh "
                       f"-> chạy lại build_index.py. Tạm bỏ qua model này.")
                 continue
-            info = json.loads((d / "info.json").read_text()) if (d / "info.json").exists() else {}
+            info = json.loads((d / "info.json").read_text(encoding="utf-8")) if (d / "info.json").exists() else {}
             if info and (info.get("arch") != m["arch"] or info.get("pretrained") != m["pretrained"]):
                 print(f"[search] CẢNH BÁO '{m['key']}': embedding được tạo bằng {info} khác config!")
             enc = None
@@ -93,7 +93,7 @@ class SearchEngine:
             entry = {**m, "emb": emb, "enc": enc, "tiles": None}
             td = index_dir / "tiles" / m["key"]  # chỉ mục theo ô ảnh (build_tiles.py) — tuỳ chọn
             if td.exists() and any(td.glob("part_*.npy")):
-                tinfo = json.loads((td / "info.json").read_text()) if (td / "info.json").exists() else {}
+                tinfo = json.loads((td / "info.json").read_text(encoding="utf-8")) if (td / "info.json").exists() else {}
                 nt = int(tinfo.get("tiles", 8))
                 tl = load_embeddings(td)
                 if tl.shape[0] == self.N * nt and tinfo.get("arch", m["arch"]) == m["arch"]:

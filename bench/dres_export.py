@@ -14,7 +14,11 @@ import argparse
 import collections
 import json
 import statistics
+import sys
 from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):  # Windows: in tiếng Việt ra file/pipe không bị UnicodeEncodeError
+    sys.stdout.reconfigure(encoding="utf-8")
 
 PREFIX = "day1_Kitchen_"
 
@@ -215,7 +219,7 @@ def cmd_log(args):
 def cmd_loss(args):
     """Ước lượng đội mất bao nhiêu điểm vì (1) nộp sai trước khi đúng, (2) máy đã đưa ảnh đúng lên top-K mà không nộp.
 
-    Công thức điểm suy ra từ chính bảng điểm của mọi đội: điểm ≈ a + b·giây + c·số lần sai trước khi đúng (hồi quy).
+    Điểm ước lượng bằng hồi quy trên bảng điểm của mọi đội: điểm ≈ a + b·giây + c·số lần sai trước khi đúng.
     (2) dùng nhật ký app: thời điểm SỚM NHẤT ảnh đúng (hoặc ảnh cùng sự kiện) đứng hạng ≤ K + độ trễ chọn ảnh trung vị của đội.
     """
     import csv
@@ -244,7 +248,9 @@ def cmd_loss(args):
                 obs[t["taskGroup"]].append((ok, nw, sc[(t["name"], tm)]))
     fit = {}
     L = ["# Ước lượng điểm bị mất — tự sinh bởi bench/dres_export.py loss", "",
-         "## Công thức chấm suy ra từ bảng điểm của cả 16 đội", ""]
+         "## Công thức chấm: hồi quy trên bảng điểm của cả 16 đội", "",
+         "Công thức đúng là công thức KIS của VBS (bài giảng Buổi 6) nhân 10: điểm = max(0, 1000 − 500·t/T − 100·w). "
+         "Hồi quy dưới đây là bản ước lượng đầu, nên các mức TB thấp hơn báo cáo khoảng 6–7 điểm.", ""]
     for g, o in obs.items():
         A = np.array([[1, s, w] for s, w, _ in o], float)
         y = np.array([p for *_, p in o])

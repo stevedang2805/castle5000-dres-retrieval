@@ -126,11 +126,11 @@ def main():
     tag = out / "progress.json"
     now = {"impl": emb.impl, "max_side": args.max_side, "model": args.model, "part_size": args.part_size,
            "dtype": str(emb.dtype).replace("torch.", ""), **({"quant": args.quant} if args.quant else {})}
-    if tag.exists() and json.loads(tag.read_text()) != now:
-        print(f"[qwen] phần đã lưu được tạo khác cách ({tag.read_text()}) -> xoá, làm lại")
+    if tag.exists() and json.loads(tag.read_text(encoding="utf-8")) != now:
+        print(f"[qwen] phần đã lưu được tạo khác cách ({tag.read_text(encoding='utf-8')}) -> xoá, làm lại")
         for p in out.glob("part_*.npy"):
             p.unlink()
-    tag.write_text(json.dumps(now, ensure_ascii=False))
+    tag.write_text(json.dumps(now, ensure_ascii=False), encoding="utf-8")
 
     t0, done = time.time(), 0
     n_parts = (len(paths) + args.part_size - 1) // args.part_size

@@ -18,6 +18,9 @@ from pathlib import Path
 
 import numpy as np
 
+if hasattr(sys.stdout, "reconfigure"):  # Windows: in tiếng Việt ra file/pipe không bị UnicodeEncodeError
+    sys.stdout.reconfigure(encoding="utf-8")
+
 ROOT = Path(__file__).resolve().parents[1]
 RA, EMB = ROOT / "bench/dot4", ROOT / "index/emb/qwen3vl8b"
 SETS = {"test": "bench/kis_official.jsonl", "tune": "bench/kis_all.jsonl", "dev": "bench/kis_dev45.jsonl"}

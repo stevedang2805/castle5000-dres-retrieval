@@ -1,6 +1,8 @@
 # Ước lượng điểm bị mất — tự sinh bởi bench/dres_export.py loss
 
-## Công thức chấm suy ra từ bảng điểm của cả 16 đội
+## Công thức chấm: hồi quy trên bảng điểm của cả 16 đội
+
+Công thức đúng là công thức KIS của VBS (bài giảng Buổi 6) nhân 10: điểm = max(0, 1000 − 500·t/T − 100·w). Hồi quy dưới đây là bản ước lượng đầu, nên các mức TB thấp hơn báo cáo khoảng 6–7 điểm.
 
 - **KIS**: điểm ≈ 1000 − 1.70 × giây − 92 × lần sai trước khi đúng (R² = 0.996, 181 lần đúng)
 - **QA**: điểm ≈ 1003 − 1.13 × giây − 86 × lần sai trước khi đúng (R² = 0.997, 94 lần đúng)

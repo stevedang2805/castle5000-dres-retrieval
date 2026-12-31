@@ -32,14 +32,14 @@ search:
   dedup: true               # gom ảnh cùng sự kiện: mỗi sự kiện chỉ hiện ảnh điểm cao nhất (KIS: ảnh nào trong sự kiện cũng đúng)
   event_gap: 30             # cửa sổ sự kiện, đơn vị frame index (≈ giây trong giờ)
   # Trọng số dưới đây chọn bằng bench/ablation.py (03/12): chỉnh trên bench/kis_all.jsonl, kiểm lại trên đề thi thật
-  # (bench/kis_official.jsonl): MRR 0.245 -> 0.333, R@10 0.32 -> 0.41, số câu KIS có ảnh đúng ở top-5 tại 1 mốc gợi ý: 6 -> 8.
+  # (bench/kis_official.jsonl): MRR 0.245 -> 0.348, R@10 0.32 -> 0.42, số câu KIS có ảnh đúng ở top-5 tại 1 mốc gợi ý: 6 -> 8.
   person_weight: 0          # >0: cộng điểm "người khớp mô tả nhất trong ảnh" (tab Người, cần index/people) | 0 = tắt (mặc định từ 03/12: đo không có lợi)
   hour_hint: 2.0            # tự đọc giờ từ câu ('buổi tối', '3h chiều'): cộng điểm cho ảnh trong các giờ đó | filter = chỉ giữ các giờ đó | 0 = tắt
   tile_weight: 0.5          # >0: cộng điểm ô ảnh khớp nhất (build_tiles.py / cell 4c, đồ vật nhỏ) — chưa có index/tiles thì tự bỏ qua
   count_prior: 1.0          # >0: câu nói 'n người' (n>=4) -> cộng điểm cho ảnh máy đếm trong [n-lo, n+hi] | 0 = tắt
   count_window: [1, 0]      # [lo, hi]. Bộ đếm tay bench/count_gt.jsonl: YOLO đúng 20/22, chỉ THIẾU tối đa 1 -> [n-1, n]
                             # (12/12: đề thi MRR 0.353 -> 0.360, R@1 0.312 -> 0.323; cũ [3, 1])
-  feedback_weight: 1.5      # >0: trọng số ảnh đã bấm 👍/👎 trong tab tìm KIS (đo: β=1 top-5 45%, β=2 top-5 52%) | 0 = tắt
+  feedback_weight: 1.5      # >0: trọng số ảnh đã bấm 👍/👎 trong tab tìm KIS (mô phỏng: top-5 38% -> 52%; β=1 47%, β=2 53%) | 0 = tắt
   # Luật đọc từ câu tiếng Việt (src/rules.py): gender (thiếu nam/nữ), cloth (màu/hoạ tiết áo
   # theo người, cần index/people/attrs_siglip2.npz), obj (vật COCO), alone ("1 mình"), oobj (vật YOLOE, cần
   # index/people/yoloe_objects.csv). {} = tắt; chỉ bật mục đo thấy có lợi trên cả bộ chỉnh lẫn đề thi.

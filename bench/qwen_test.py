@@ -124,7 +124,7 @@ def main():
     translations = load_text_cache(eng, args.text_cache)
     qm = next(m for m in eng.models if m["key"] == KEY)
     info_f = Path(cfg["index_dir"]) / "emb" / KEY / "info.json"
-    info = json.loads(info_f.read_text()) if info_f.exists() else {}
+    info = json.loads(info_f.read_text(encoding="utf-8")) if info_f.exists() else {}
     if not args.no_model:
         from qwen_embed import QwenEmbedder
 

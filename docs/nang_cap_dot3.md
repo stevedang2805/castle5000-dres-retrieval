@@ -68,8 +68,8 @@ Reranker vượt xa mức nhiễu. Ngược lại, một "cải tiến" tăng 0,
 - Mỗi phần chỉ thắng rõ trên một bộ: Qwen embedding thắng trên đề thi, reranker thắng trên dev. **Gộp cả hai thì thắng rõ trên cả hai bộ.**
 - Mức ảnh: A 0,168 | 0,632 | 0,361 → D 0,219 | 0,738 | 0,415 (dev | tune | đề thi). Top-10 nhỉnh hơn trên đề thi (0,422) nhưng
   chênh lệch nằm trong nhiễu.
-- Vì sao gốc là 0,361 chứ không phải 0,355 như bảng đo trên Colab ở đợt 2: đúng một câu ở mốc 100 giây có hai ảnh gần bằng điểm, đổi
-  hạng 2 → 1 giữa hai máy (+0,005). Phần còn lại (0,001) do vector câu được mã hoá lại.
+- Vì sao gốc là 0,361 chứ không phải 0,355 như bảng đo trên Colab ở đợt 2: ở KIS11, mốc 100 giây, có 7 ảnh giống hệt nhau nên bằng điểm,
+  trong đó chỉ 6 ảnh là đáp án; ảnh nào đứng hạng 1 tuỳ máy (+0,005). Phần còn lại (0,001) do vector câu được mã hoá lại.
 - **Tính theo câu thi, không phải theo lượt, mức tăng nhỏ hơn:** số câu có đúng cảnh trong top-5 ở ít nhất một mốc tăng từ 12 lên 13/16;
   ở hạng 1 tăng từ 9 lên 11/16. Được thêm KIS12 và KIS15 nhưng **mất KIS08** (đúng cảnh ở mốc cuối tụt từ hạng 4 xuống 36 do Qwen
   embedding). KIS01 và KIS04 vẫn ngoài top-30.

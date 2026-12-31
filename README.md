@@ -1,14 +1,14 @@
 # Castle5000 — hệ thống truy vấn ảnh tương tác (KIS / QA) nộp bài lên DRES
 
-Đồ án cuối kỳ môn **Truy xuất thông tin (DS314.R11)** — Trường ĐH Công nghệ Thông tin, ĐHQG-HCM.
+Đồ án cuối kỳ môn **Rút trích và truy vấn thông tin (DS314.R11)** — Trường ĐH Công nghệ Thông tin, ĐHQG-HCM.
 Giảng viên: TS. Trần Quang Linh. Nhóm **RongChoiw**.
 
 ## Thành viên
 
 | STT | Họ tên | MSSV | Phần chính |
 |---|---|---|---|
-| 1 | Đặng Nguyên Thọ | 24521715 | Chỉ mục, tab tìm ảnh KIS, lớp bảo vệ nộp bài, phân tích log và so sánh các đội |
-| 2 | Mai Dương Hải Đăng | 24520253 | Tab hỏi đáp QA, bộ đo QA và đếm người, các cải tiến sau thi và bộ đo |
+| 1 | Đặng Nguyên Thọ | 24521715 | Chỉ mục ảnh, tab tìm ảnh KIS, lớp bảo vệ nộp bài, phân tích nhật ký thi và so sánh các đội; cùng làm tab hỏi đáp QA |
+| 2 | Mai Dương Hải Đăng | 24520253 | Các cải tiến sau thi, bộ câu truy vấn, bộ đo và thử nghiệm mô hình Qwen; cùng làm tab hỏi đáp QA |
 
 ## Mô tả ngắn
 
@@ -91,6 +91,8 @@ python search_cli.py "Buổi tối, cửa tủ lạnh màu đen mở ra" --k 10
 ### 3. Đánh giá (số liệu trong báo cáo)
 
 ```bash
+# R@k, MRR, P@10, MAP, nDCG@10 của 5 cấu hình trong Bảng 9 (vài giây)
+python bench/report_metrics.py
 # từng cải tiến + lưới 144 cấu hình, chọn trên 24 câu tự gán nhãn, báo số trên 96 truy vấn đề thi
 python bench/ablation.py --text-cache bench/colab_20261203_v2/text_cache_v2.npz
 # lọc theo buổi, khoảng cách tua frame, mô phỏng phản hồi 👍
@@ -104,7 +106,7 @@ python benchmark.py --bench bench/kis_official.jsonl --text-cache bench/colab_20
 ```
 
 File `text_cache*.npz` lưu sẵn vector của các câu truy vấn nên các lệnh trên **không cần GPU và không tải mô hình chữ**.
-Notebook `colab_verify.ipynb` chạy cả ba lệnh đầu trên Colab.
+Notebook `colab_verify.ipynb` chạy `ablation.py`, `verify_ui.py` và `qwen_test.py` trên Colab.
 
 ### 4. Demo giao diện
 
@@ -127,24 +129,26 @@ máy khác hiện biểu ngữ "chỉ xem". Kiểm tra kết nối: `python subm
 $ python search_cli.py "1 người đàn ông đang sửa camera"
 Câu: 1 người đàn ông đang sửa camera
 Tiếng Anh: A man is fixing the camera.
- 1. 20_3449    Batch2/20_3449.jpg     giờ 20  điểm 5.53     <- đáp án của BTC
- 2. 20_2682    Batch2/20_2682.jpg     giờ 20  điểm 4.21
- 3. 15_11      Batch2/15_11.jpg       giờ 15  điểm 4.10
- 4. 12_1307    Batch2/12_1307.jpg     giờ 12  điểm 4.08
- 5. 15_2663    Batch2/15_2663.jpg     giờ 15  điểm 3.98
+ 1. 20_3449    Batch2/20_3449.jpg     giờ 20  điểm 7.08     <- đáp án của BTC
+ 2. 14_3505    Batch1/14_3505.jpg     giờ 14  điểm 6.36
+ 3. 08_1294    Batch1/08_1294.jpg     giờ 08  điểm 5.72
+ 4. 12_1307    Batch2/12_1307.jpg     giờ 12  điểm 5.64
+ 5. 08_272     Batch1/08_272.jpg      giờ 08  điểm 5.64
 ```
 
 Câu có giờ (KIS09, mốc cuối) — hệ thống tự đọc "buổi sáng" và cộng điểm cho ảnh giờ 08–11:
 
 ```text
 $ python search_cli.py "1 người đàn ông nâng 1 cái máy tính có chứa mã QR code được zoom sát lên camera. Có 4 người trong bức ảnh và vào buổi sáng"
+Tiếng Anh: A man lifts a computer containing QR Code that's zoomed into a camera. There are four people in the photo and in the morning.
 Giờ đọc từ câu: [8, 9, 10, 11]
- 1. 08_353     Batch1/08_353.jpg      giờ 08  điểm 11.65    <- đáp án của BTC
- 2. 09_1780    Batch1/09_1780.jpg     giờ 09  điểm 6.03
+ 1. 08_353     Batch1/08_353.jpg      giờ 08  điểm 17.18    <- đáp án của BTC
+ 2. 13_341     Batch3/13_341.jpg      giờ 13  điểm 12.20
+ 3. 09_1780    Batch1/09_1780.jpg     giờ 09  điểm 8.80
  ...
 ```
 
-(Hai ví dụ trên chạy với vector câu lưu sẵn và chỉ mục chưa có ô ảnh; có `index/tiles/` thì điểm sẽ khác.)
+(Chạy trên CPU với chỉ mục đầy đủ, mỗi lệnh khoảng 1 phút, phần lớn là thời gian nạp mô hình. Lần đầu tải thêm khoảng 8 GB trọng số từ Hugging Face.)
 
 **Bài nộp lên DRES** (app tự tạo từ ảnh đã chọn):
 - KIS: ảnh `20_3449.jpg` → `{"mediaItemName": "day1_Kitchen_20_3449", "mediaItemCollectionName": "castle5000"}`
@@ -161,18 +165,19 @@ Giờ đọc từ câu: [8, 9, 10, 11]
 | Số liệu trong báo cáo | Lệnh | Kết quả đã lưu |
 |---|---|---|
 | Từng cải tiến, cấu hình chốt (Bảng 9, Hình 7) | `bench/ablation.py` | `bench/ablation_recheck.csv` |
+| P@10, MAP, nDCG@10 (Bảng 9) | `bench/report_metrics.py` | `bench/report_metrics.csv` |
 | Phản hồi 👍, lọc theo buổi, tua frame (mục 5.4) | `bench/verify_ui.py` | `bench/verify_ui_results.txt` |
 | Đo gộp Qwen + reranker trên đề thi (Bảng 13) | `bench/combined_eval.py` | `bench/combined_results.txt` |
 | Qwen embedding + reranker trên 3 bộ câu (Bảng 14), mô phỏng 👍 | `bench/final_table.py` | `docs/nang_cap_dot3.md`, `bench/dot3/` |
 | Tab QA: cách viết câu để tìm ảnh, mô hình trả lời (30/12) | `bench/qa_text_eval.py` | `docs/nang_cap_dot4.md`, `bench/dot4/` |
 | Các hướng thử cuối: ảnh 1280 px, reranker 8B không nén, Qwen3.5-9B có/không (Phụ lục C); giảm ô ảnh ở câu ngắn | `bench/dot_cuoi.py`, `bench/cau_ngan.py` | `docs/nang_cap_dot4.md` mục 8 và 9, `bench/dot4/do_dot_cuoi.txt` |
 | Qwen3-VL-Embedding-2B (Bảng 12) | `bench/qwen_embed.py`, `bench/qwen_test.py` | `bench/qwen_test_results.txt` |
-| Kết quả âm: PRF, làm mượt, RRF, một mô hình | `benchmark.py` | `bench/colab_20261203/` |
+| Các cách không hơn: PRF, làm mượt, RRF, một mô hình (Bảng 10) | `benchmark.py`, đặt `tile_weight: 0` trong `config.yaml` | in ra khi chạy |
 | Kiểm lại top-10 bằng VLM, tìm chuỗi ATLAS | `benchmark.py --vlm-rerank 10 --chain bench/chain_set.jsonl` (GPU) | `bench/colab_20261203_v2/` |
 | Ngưỡng đếm người (20/22 ảnh) | `bench/count_bench.py` | `bench/count_gt.jsonl` |
 
-Ghi chú: các cấu hình có ô ảnh x0.5 có một truy vấn gần hoà điểm, nên MRR cấu hình chốt có thể ra 0.348 hoặc 0.353
-tuỳ máy (chỉ mục ô ảnh lưu float16). Số liệu bảng xếp hạng và log thi lấy từ file xuất của DRES, không nằm trong kho mã
+Ghi chú: ở KIS11 có 7 ảnh giống hệt nhau nên bằng điểm, trong đó chỉ 6 ảnh nằm trong danh sách đáp án. Ảnh nào đứng đầu tuỳ máy,
+nên MRR của cấu hình chốt có thể ra 0.348 (số dùng trong báo cáo) hoặc 0.353. Số liệu bảng xếp hạng và log thi lấy từ file xuất của DRES, không nằm trong kho mã
 vì chứa thông tin tài khoản các đội.
 
 ## Cấu trúc thư mục

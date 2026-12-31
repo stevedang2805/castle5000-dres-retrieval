@@ -17,6 +17,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):  # Windows: in tiếng Việt ra file/pipe không bị UnicodeEncodeError
+    sys.stdout.reconfigure(encoding="utf-8")
+
 PREFIX = "day1_Kitchen_"
 
 
